@@ -18,6 +18,10 @@ Comrade Snowfall is a starter for a creative development environment: an IDE-ins
 
 ![Comrade Snowfall theme settings](docs/screenshots/themes.png)
 
+## Download
+
+Download a packaged desktop build from the [GitHub Releases](https://github.com/commondegradation/comrade_snowfall/releases) page. Release builds are provided for Linux, Windows, and macOS.
+
 ## Run as an Electron app
 
 Install Node.js and npm, then run:
