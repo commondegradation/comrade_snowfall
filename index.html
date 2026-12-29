@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111111">
+    <meta name="description" content="Comrade Snowfall — минималистичная среда разработки и творческая лаборатория.">
+    <title>Comrade Snowfall</title>
+    <link rel="icon" type="image/svg+xml" href="./logo.svg">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="titlebar">
+        <a class="brand" href="#" aria-label="Comrade Snowfall">
+          <img src="./logo.svg" alt="" class="brand-logo">
+          <span>comrade <strong>snowfall</strong></span>
+        </a>
+        <nav class="menu-bar" aria-label="Main menu">
+          <button data-menu="file" data-i18n="menuFile">Файл</button>
+          <button data-menu="edit" data-i18n="menuEdit">Правка</button>
+          <button data-menu="selection" data-i18n="menuSelection">Выделение</button>
+          <button data-menu="view" data-i18n="menuView">Вид</button>
+          <button data-menu="go" data-i18n="menuGo">Переход</button>
+          <button data-menu="run" data-i18n="menuRun">Запуск</button>
+          <button data-menu="terminal" data-i18n="menuTerminal">Терминал</button>
+          <button data-menu="help" data-i18n="menuHelp">Справка</button>
+        </nav>
+        <div class="titlebar-actions">
+          <span class="project-name">snowfall-studio</span>
+          <button id="language-toggle" class="language-toggle" aria-label="Switch language">EN</button>
+          <button class="window-dot minimize" aria-label="Minimize"></button>
+          <button class="window-dot maximize" aria-label="Maximize"></button>
+          <button class="window-dot close" aria-label="Close"></button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="activity-bar" aria-label="Activity bar">
+          <div class="activity-top">
+            <button class="activity-button active" data-panel="explorer" aria-label="Explorer" title="Explorer">
+              <svg viewBox="0 0 24 24"><path d="M3.5 5.5h6l2 2h9v11h-17z"/><path d="M3.5 8h17"/></svg>
+            </button>
+            <button class="activity-button" data-panel="search" aria-label="Search" title="Search">
+              <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 5 5"/></svg>
+            </button>
+            <button class="activity-button" data-panel="extensions" aria-label="Extensions" title="Extensions">
+              <svg viewBox="0 0 24 24"><path d="M8.5 3.5h7v5h5v7h-5v5h-7v-5h-5v-7h5z"/></svg>
+            </button>
+          </div>
+          <button class="activity-button settings-button" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5-1.2-2.1 1.2-.9a6 6 0 0 1 0-1.8l-1.2-.9 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h2.5l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.2.9a6 6 0 0 1-.1 1.7Z" transform="translate(-1 -1) scale(.96)"/></svg>
+          </button>
+        </aside>
+
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-heading">
+            <span data-i18n="explorer">Проводник</span>
+            <button id="new-file" class="icon-button" aria-label="New file" title="New file">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="project-heading">
+            <svg viewBox="0 0 24 24"><path d="m9 18 6-12M4 8l-4 4 4 4m16-8 4 4-4 4"/></svg>
+            <span>SNOWFALL-STUDIO</span>
+            <button id="new-folder" class="icon-button subtle" aria-label="New folder" title="New folder">
+              <svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/><path d="M12 11v5m-2.5-2.5h5"/></svg>
+            </button>
+          </div>
+          <div class="file-tree" id="file-tree" role="tree"></div>
+          <div class="sidebar-footer">
+            <div class="sidebar-foot-title" data-i18n="outline">Структура файла</div>
+            <div class="outline-line"><span class="outline-icon">◇</span><span>createScene()</span></div>
+            <div class="outline-line"><span class="outline-icon">◇</span><span>drawSnowflake()</span></div>
+          </div>
+        </aside>
+
+        <main class="main-area">
+          <div class="tabs-bar">
+            <div class="open-tab">
+              <span class="js-badge">JS</span>
+              <span id="active-tab-name">main.js</span>
+              <span class="tab-unsaved" id="unsaved-indicator" hidden>●</span>
+              <button id="close-tab" class="tab-close" aria-label="Close tab">×</button>
+            </div>
+            <div class="tab-actions">
+              <button id="save-file" class="tool-button" title="Save">
+                <svg viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></svg>
+              </button>
+              <button id="run-file" class="run-button">
+                <svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></svg>
+                <span data-i18n="run">Запустить</span>
+              </button>
+              <button id="more-actions" class="tool-button" aria-label="More actions">···</button>
+            </div>
+          </div>
+
+          <div class="breadcrumb"><span>src</span><span class="crumb-separator">/</span><span id="breadcrumb-name">main.js</span><span class="crumb-separator">›</span><span class="crumb-muted">createScene</span></div>
+
+          <div class="editor-toolbar">
+            <div>
+              <div class="eyebrow" data-i18n="workbench">ТВОРЧЕСКАЯ СРЕДА</div>
+              <h1 data-i18n="heading">От идеи — к форме.</h1>
+              <p data-i18n="subheading">Код, геометрия и свободное творчество — в одном пространстве.</p>
+            </div>
+            <div class="view-switcher" role="tablist" aria-label="Workspace">
+              <button class="view-tab active" data-view="code" role="tab" aria-selected="true"><span>⌘</span><span data-i18n="viewCode">Код</span></button>
+              <button class="view-tab" data-view="3d" role="tab" aria-selected="false"><span>◈</span><span data-i18n="view3d">3D</span></button>
+              <button class="view-tab" data-view="draw" role="tab" aria-selected="false"><span>⌁</span><span data-i18n="viewDraw">Рисунок</span></button>
+              <button class="view-tab" data-view="diagram" role="tab" aria-selected="false"><span>⌬</span><span data-i18n="viewDiagram">Схема</span></button>
+              <button class="view-tab" data-view="math" role="tab" aria-selected="false"><span>∑</span><span data-i18n="viewMath">Математика</span></button>
+            </div>
+          </div>
+
+          <section class="workbench">
+            <div class="editor-pane" id="editor-pane">
+              <div class="pane-header">
+                <div class="pane-title"><span class="js-badge small">JS</span><span id="pane-file-name">main.js</span></div>
+                <span class="pane-language" id="language-label">JavaScript</span>
+              </div>
+              <div class="code-area">
+                <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
+                <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor"></textarea>
+              </div>
+              <div class="editor-footer">
+                <span><span class="live-dot"></span><span data-i18n="autosaved">Сохранено локально</span></span>
+                <span id="cursor-position">Строка 1, столбец 1</span>
+              </div>
+            </div>
+
+            <div class="preview-pane" id="preview-pane">
+              <div class="pane-header preview-header">
+                <div class="pane-title"><span class="preview-dot"></span><span data-i18n="canvas">Холст</span></div>
+                <div class="preview-tools">
+                  <span class="preview-status"><span class="live-dot"></span><span data-i18n="ready">Готово</span></span>
+                  <button id="reset-workspace" class="icon-button" aria-label="Reset workspace" title="Reset workspace">↺</button>
+                </div>
+              </div>
+              <div class="canvas-content" id="canvas-content">
+                <div class="canvas-caption"><span data-i18n="welcome">Добро пожаловать в лабораторию</span><span class="caption-line"></span><span>01 — 05</span></div>
+                <div class="canvas-stage" id="canvas-stage">
+                  <div class="artifact-card">
+                    <div class="artifact-meta"><span class="artifact-marker"></span><span data-i18n="sample">ПЕРВЫЙ ЭСКИЗ</span><span class="artifact-version">01</span></div>
+                    <div class="artifact-art">
+                      <div class="orbit orbit-one"></div>
+                      <div class="orbit orbit-two"></div>
+                      <div class="snowflake">
+                        <span class="flake-core"></span><span class="flake-ray ray-a"></span><span class="flake-ray ray-b"></span>
+                        <span class="flake-ray ray-c"></span><span class="flake-ray ray-d"></span><span class="flake-ray ray-e"></span><span class="flake-ray ray-f"></span>
+                      </div>
+                      <span class="art-point point-one"></span><span class="art-point point-two"></span><span class="art-point point-three"></span>
+                      <span class="art-coord coord-left">x — 128</span><span class="art-coord coord-right">y — 096</span>
+                    </div>
+                    <div class="artifact-bottom"><div><strong data-i18n="artifactName">Снежинка № 01</strong><span data-i18n="artifactDescription">Векторная форма · 6 осей</span></div><span class="artifact-arrow">↗</span></div>
+                  </div>
+                  <div class="floating-note"><span class="note-spark">✳</span><span data-i18n="floatingNote">Маленькая идея.<br>Большое пространство.</span></div>
+                </div>
+                <div class="canvas-footer"><span>COMRADE SNOWFALL <span class="footer-divider">/</span> CREATIVE LAB</span><span>54°43′ N — 20°30′ E</span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="terminal-panel" id="terminal-panel">
+            <div class="terminal-heading">
+              <div class="terminal-tabs"><span class="terminal-tab active" data-i18n="terminal">Терминал</span><span class="terminal-tab" data-i18n="problems">Проблемы</span><span class="terminal-tab" data-i18n="output">Вывод</span></div>
+              <button id="clear-output" class="icon-button" aria-label="Clear output" title="Clear output">⌫</button>
+            </div>
+            <div class="terminal-content" id="terminal-output"><span class="terminal-prompt">❯</span><span data-i18n="terminalReady"> Среда готова. Запустите JavaScript-файл, чтобы увидеть вывод.</span></div>
+          </section>
+
+          <footer class="statusbar">
+            <div class="status-left"><span class="branch-icon">⑂</span><span>main*</span><span class="status-divider">│</span><span>◉ 0</span><span>⚠ 0</span></div>
+            <div class="status-right"><span id="status-language">JavaScript</span><span>UTF-8</span><span>LF</span><span data-i18n="statusReady">Готово</span><span class="status-bell">◔</span></div>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <input id="import-file" type="file" hidden>
+    <script src="./app.js"></script>
+  </body>
+</html>

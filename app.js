@@ -1,0 +1,684 @@
+const STORAGE_KEY = "comrade-snowfall.workspace.v1";
+const starterFiles = {
+  "main.js": `// Comrade Snowfall — творческая лаборатория
+// Измени код и нажми «Запустить», чтобы увидеть вывод.
+
+function createScene() {
+  const shape = "snowflake";
+  const axes = 6;
+  console.log(\`Создана форма: \${shape}, осей: \${axes}\`);
+}
+
+function drawSnowflake() {
+  return "✳";
+}
+
+createScene();
+console.log("Добро пожаловать в Comrade Snowfall", drawSnowflake());`,
+  "scene.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <circle cx="160" cy="100" r="58" fill="none" stroke="#222" />
+  <path d="M160 35v130M104 67l112 66M104 133l112-66" stroke="#222" />
+</svg>`,
+  "README.md": "# Comrade Snowfall\n\nТворческая среда для кода, геометрии, схем и расчётов.\n",
+  "package.json": `{
+  "name": "snowfall-studio",
+  "version": "0.1.0",
+  "private": true
+}`
+};
+const fileIcons = { "js": "JS", "mjs": "JS", "ts": "TS", "svg": "◇", "json": "{}", "md": "M", "html": "5", "css": "#", "txt": "T" };
+const translations = {
+  ru: {
+    menuFile: "Файл", menuEdit: "Правка", menuSelection: "Выделение", menuView: "Вид", menuGo: "Переход", menuRun: "Запуск", menuTerminal: "Терминал", menuHelp: "Справка",
+    explorer: "Проводник", outline: "Структура файла", run: "Запустить", workbench: "ТВОРЧЕСКАЯ СРЕДА", heading: "От идеи — к форме.",
+    subheading: "Код, геометрия и свободное творчество — в одном пространстве.", viewCode: "Код", view3d: "3D", viewDraw: "Рисунок", viewDiagram: "Схема", viewMath: "Математика",
+    autosaved: "Сохранено локально", canvas: "Холст", ready: "Готово", welcome: "Добро пожаловать в лабораторию", sample: "ПЕРВЫЙ ЭСКИЗ",
+    artifactName: "Снежинка № 01", artifactDescription: "Векторная форма · 6 осей", floatingNote: "Маленькая идея.<br>Большое пространство.",
+    terminal: "Терминал", problems: "Проблемы", output: "Вывод", terminalReady: " Среда готова. Запустите JavaScript-файл, чтобы увидеть вывод.", statusReady: "Готово",
+    newFilePrompt: "Имя нового файла:", newFolderPrompt: "Имя новой папки:", fileExists: "Файл с таким именем уже есть.", fileCreated: "Файл создан.", folderCreated: "Папка создана.",
+    compileOk: "✓ JavaScript скомпилирован без синтаксических ошибок.", compileError: "Ошибка компиляции:", running: "▶ Запуск JavaScript…", stopped: "Выполнение остановлено по тайм-ауту.",
+    saved: "Файл сохранён.", noFile: "Откройте файл, чтобы продолжить.", createFile: "Новый файл", createFolder: "Новая папка", deleteFile: "Удалить файл",
+    shapeCube: "Куб", shapeSphere: "Сфера", shapePyramid: "Пирамида", shapeCount: "Примитивов:", addShape: "Добавить примитив",
+    drawHint: "Рисуйте свободно — эскиз сохраняется в этом браузере.", clearDrawing: "Очистить холст",
+    diagramTitle: "Новая схема", addNode: "Добавить блок", diagramHint: "Нажмите на блок, чтобы изменить его название.",
+    calcLabel: "ВЫРАЖЕНИЕ", calculate: "Вычислить", calcHint: "Поддерживаются: + − × ÷ ^, скобки, pi, e, sin, cos, tan, sqrt, abs, log, ln.",
+    calcError: "Проверьте выражение", mathTitle: "Математическая лаборатория",
+    threeTitle: "Пространственная лаборатория", threeDescription: "Собирайте объёмные формы из базовых геометрических примитивов.",
+    drawTitle: "Свободный рисунок", diagramDescription: "Визуализируйте идеи в виде связанной блок-схемы.",
+    codeTitle: "Редактор кода", codeDescription: "Пишите JavaScript, сохраняйте файлы и проверяйте запуск.",
+    menuImport: "Открыть файл…", menuClose: "Закрыть текущий файл", menuRunFile: "Запустить JavaScript", searchPrompt: "Поиск по файлам",
+    fileType: "Файл", language: "Язык", unsupportedRun: "Для этого типа файла пока нет подключённого компилятора. JavaScript можно запускать прямо в браузере.",
+    resetDrawing: "Холст очищен.", resetScene: "Сцена обновлена.", nodeName: "Название блока:", untitled: "Новый блок"
+  },
+  en: {
+    menuFile: "File", menuEdit: "Edit", menuSelection: "Selection", menuView: "View", menuGo: "Go", menuRun: "Run", menuTerminal: "Terminal", menuHelp: "Help",
+    explorer: "Explorer", outline: "File outline", run: "Run", workbench: "CREATIVE WORKBENCH", heading: "From an idea to a form.",
+    subheading: "Code, geometry, and creative freedom — in one workspace.", viewCode: "Code", view3d: "3D", viewDraw: "Drawing", viewDiagram: "Diagram", viewMath: "Math",
+    autosaved: "Saved locally", canvas: "Canvas", ready: "Ready", welcome: "Welcome to the creative lab", sample: "FIRST SKETCH",
+    artifactName: "Snowflake No. 01", artifactDescription: "Vector form · 6 axes", floatingNote: "A small idea.<br>A world of space.",
+    terminal: "Terminal", problems: "Problems", output: "Output", terminalReady: " Environment ready. Run a JavaScript file to see its output.", statusReady: "Ready",
+    newFilePrompt: "Name the new file:", newFolderPrompt: "Name the new folder:", fileExists: "A file with that name already exists.", fileCreated: "File created.", folderCreated: "Folder created.",
+    compileOk: "✓ JavaScript compiled with no syntax errors.", compileError: "Compile error:", running: "▶ Running JavaScript…", stopped: "Execution stopped after timeout.",
+    saved: "File saved.", noFile: "Open a file to continue.", createFile: "New file", createFolder: "New folder", deleteFile: "Delete file",
+    shapeCube: "Cube", shapeSphere: "Sphere", shapePyramid: "Pyramid", shapeCount: "Primitives:", addShape: "Add primitive",
+    drawHint: "Draw freely — your sketch is saved in this browser.", clearDrawing: "Clear canvas",
+    diagramTitle: "New diagram", addNode: "Add block", diagramHint: "Click a block to change its name.",
+    calcLabel: "EXPRESSION", calculate: "Calculate", calcHint: "Supported: + − × ÷ ^, parentheses, pi, e, sin, cos, tan, sqrt, abs, log, ln.",
+    calcError: "Check your expression", mathTitle: "Math lab",
+    threeTitle: "3D workspace", threeDescription: "Build spatial forms from basic geometric primitives.",
+    drawTitle: "Free drawing", diagramDescription: "Visualize ideas as a connected flow diagram.",
+    codeTitle: "Code editor", codeDescription: "Write JavaScript, save files, and test your code.",
+    menuImport: "Open file…", menuClose: "Close current file", menuRunFile: "Run JavaScript", searchPrompt: "Search files",
+    fileType: "File", language: "Language", unsupportedRun: "No compiler is connected for this file type yet. JavaScript can run directly in the browser.",
+    resetDrawing: "Canvas cleared.", resetScene: "Scene refreshed.", nodeName: "Block name:", untitled: "New block"
+  }
+};
+
+let state = loadState();
+let activeView = "code";
+let language = state.language || "ru";
+let executionFrame;
+let executionTimer;
+let sceneShapes = ["cube", "sphere", "pyramid"];
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return { files: { ...starterFiles, ...(saved.files || {}) }, folders: saved.folders || [], language: saved.language || "ru", drawing: saved.drawing || null };
+  } catch (error) {
+    console.error("Could not read the saved workspace:", error);
+    return { files: { ...starterFiles }, folders: [], language: "ru", drawing: null };
+  }
+}
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ files: state.files, folders: state.folders, language, drawing: state.drawing }));
+}
+
+function t(key) {
+  return translations[language][key] || translations.en[key] || key;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const value = t(el.dataset.i18n);
+    if (value.includes("<br>")) el.innerHTML = value;
+    else el.textContent = value;
+  });
+  document.getElementById("language-toggle").textContent = language === "ru" ? "EN" : "RU";
+  document.getElementById("new-file").title = t("createFile");
+  document.getElementById("new-folder").title = t("createFolder");
+  document.getElementById("code-editor").setAttribute("aria-label", t("codeTitle"));
+  renderTree();
+  renderView();
+}
+
+function activeFile() {
+  return state.activeFile && Object.hasOwn(state.files, state.activeFile) ? state.activeFile : "main.js";
+}
+
+function extensionOf(name) {
+  return name.includes(".") ? name.split(".").pop().toLowerCase() : "txt";
+}
+
+function renderTree() {
+  const tree = document.getElementById("file-tree");
+  tree.replaceChildren();
+  const folder = makeTreeItem("src", "folder", false);
+  tree.append(folder);
+  Object.keys(state.files).forEach((name) => {
+    const item = makeTreeItem(name, "file", name === activeFile());
+    item.classList.add("nested");
+    item.dataset.file = name;
+    tree.append(item);
+  });
+  state.folders.forEach((name) => tree.append(makeTreeItem(name, "folder", false)));
+}
+
+function makeTreeItem(name, kind, selected) {
+  const item = document.createElement("button");
+  item.className = `tree-item ${kind}${selected ? " selected" : ""}`;
+  item.setAttribute("role", "treeitem");
+  const icon = document.createElement("span");
+  const ext = extensionOf(name);
+  icon.className = `tree-icon ${ext}`;
+  icon.textContent = kind === "folder" ? "⌄" : (fileIcons[ext] || "·");
+  const label = document.createElement("span");
+  label.textContent = name;
+  item.append(icon, label);
+  if (kind === "folder") item.addEventListener("click", () => item.classList.toggle("collapsed"));
+  return item;
+}
+
+function openFile(name) {
+  if (!Object.hasOwn(state.files, name)) return;
+  state.activeFile = name;
+  const editor = document.getElementById("code-editor");
+  editor.value = state.files[name];
+  document.getElementById("active-tab-name").textContent = name;
+  document.getElementById("pane-file-name").textContent = name;
+  document.getElementById("breadcrumb-name").textContent = name;
+  document.getElementById("language-label").textContent = languageName(extensionOf(name));
+  document.getElementById("status-language").textContent = languageName(extensionOf(name));
+  document.querySelector(".js-badge").textContent = fileIcons[extensionOf(name)] || "T";
+  document.getElementById("unsaved-indicator").hidden = true;
+  updateLineNumbers();
+  renderTree();
+}
+
+function languageName(extension) {
+  return ({ js: "JavaScript", mjs: "JavaScript", ts: "TypeScript", svg: "SVG", json: "JSON", md: "Markdown", html: "HTML", css: "CSS" })[extension] || "Plain Text";
+}
+
+function updateLineNumbers() {
+  const count = document.getElementById("code-editor").value.split("\n").length;
+  document.getElementById("line-numbers").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+}
+
+function saveFile() {
+  if (!state.activeFile) return;
+  state.files[activeFile()] = document.getElementById("code-editor").value;
+  persist();
+  document.getElementById("unsaved-indicator").hidden = true;
+  notify(t("saved"));
+}
+
+function newFile() {
+  const name = window.prompt(t("newFilePrompt"), "untitled.js");
+  if (!name) return;
+  const cleanName = name.trim().replace(/^\/+/, "");
+  if (!cleanName || cleanName.includes("..") || cleanName.includes("\\")) return;
+  if (Object.hasOwn(state.files, cleanName)) return notify(t("fileExists"));
+  state.files[cleanName] = "";
+  persist();
+  openFile(cleanName);
+  notify(t("fileCreated"));
+}
+
+function newFolder() {
+  const name = window.prompt(t("newFolderPrompt"));
+  if (!name) return;
+  const cleanName = name.trim();
+  if (!cleanName || cleanName.includes("/") || cleanName.includes("..")) return;
+  if (!state.folders.includes(cleanName)) state.folders.push(cleanName);
+  persist();
+  renderTree();
+  notify(t("folderCreated"));
+}
+
+function compileJavaScript() {
+  const name = activeFile();
+  if (!["js", "mjs"].includes(extensionOf(name))) {
+    appendOutput(t("unsupportedRun"), "warning");
+    return;
+  }
+  saveActiveWithoutNotification();
+  try {
+    new Function(document.getElementById("code-editor").value);
+    appendOutput(t("compileOk"), "success");
+  } catch (error) {
+    appendOutput(`${t("compileError")} ${error.message}`, "error");
+  }
+}
+
+function saveActiveWithoutNotification() {
+  if (!state.activeFile) return;
+  state.files[activeFile()] = document.getElementById("code-editor").value;
+  persist();
+  document.getElementById("unsaved-indicator").hidden = true;
+}
+
+function runJavaScript() {
+  const name = activeFile();
+  if (!["js", "mjs"].includes(extensionOf(name))) {
+    appendOutput(t("unsupportedRun"), "warning");
+    return;
+  }
+  saveActiveWithoutNotification();
+  try {
+    new Function(document.getElementById("code-editor").value);
+  } catch (error) {
+    appendOutput(`${t("compileError")} ${error.message}`, "error");
+    return;
+  }
+  stopExecution();
+  appendOutput(t("running"));
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.title = "JavaScript preview sandbox";
+  frame.hidden = true;
+  document.body.append(frame);
+  executionFrame = frame;
+  const source = document.getElementById("code-editor").value;
+  const safeSource = JSON.stringify(source).replace(/</g, "\\u003c");
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>
+    const send=(type,args)=>parent.postMessage({snowfall:true,type,args},'*');
+    console.log=(...args)=>send('log',args.map(String));
+    console.warn=(...args)=>send('warn',args.map(String));
+    console.error=(...args)=>send('error',args.map(String));
+    try {
+      Promise.resolve((new Function(${safeSource}))()).then(
+        ()=>send('done',[]),
+        error=>{ send('error',[error.name+': '+error.message]); send('done',[]); }
+      );
+    } catch(error) { send('error',[error.name+': '+error.message]); send('done',[]); }
+  <\/script>`;
+  executionTimer = window.setTimeout(() => {
+    stopExecution();
+    appendOutput(t("stopped"), "warning");
+  }, 4000);
+}
+
+function stopExecution() {
+  if (executionTimer) window.clearTimeout(executionTimer);
+  executionTimer = null;
+  if (executionFrame) executionFrame.remove();
+  executionFrame = null;
+}
+
+function appendOutput(text, kind) {
+  const output = document.getElementById("terminal-output");
+  const line = document.createElement("div");
+  if (kind) line.dataset.kind = kind;
+  line.textContent = text;
+  output.append(line);
+  output.scrollTop = output.scrollHeight;
+}
+
+function notify(message) {
+  document.querySelector(".toast")?.remove();
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.textContent = message;
+  document.body.append(toast);
+  window.setTimeout(() => toast.remove(), 2200);
+}
+
+function renderView() {
+  const editorPane = document.getElementById("editor-pane");
+  const previewPane = document.getElementById("preview-pane");
+  previewPane.querySelector(".mode-panel")?.remove();
+  document.querySelectorAll(".view-tab").forEach((tab) => {
+    const selected = tab.dataset.view === activeView;
+    tab.classList.toggle("active", selected);
+    tab.setAttribute("aria-selected", String(selected));
+  });
+  if (activeView === "code") {
+    editorPane.hidden = false;
+    previewPane.hidden = false;
+    editorPane.style.width = "";
+    document.getElementById("canvas-content").hidden = false;
+    return;
+  }
+  editorPane.hidden = true;
+  previewPane.hidden = false;
+  document.getElementById("canvas-content").hidden = true;
+  previewPane.style.display = "flex";
+  const panel = document.createElement("section");
+  panel.className = "mode-panel";
+  if (activeView === "3d") render3d(panel);
+  if (activeView === "draw") renderDrawing(panel);
+  if (activeView === "diagram") renderDiagram(panel);
+  if (activeView === "math") renderMath(panel);
+  previewPane.append(panel);
+}
+
+function addModeHeading(panel, title, description) {
+  const heading = document.createElement("h2");
+  heading.className = "mode-title";
+  heading.textContent = title;
+  const detail = document.createElement("p");
+  detail.className = "mode-description";
+  detail.textContent = description;
+  panel.append(heading, detail);
+}
+
+function render3d(panel) {
+  addModeHeading(panel, t("threeTitle"), t("threeDescription"));
+  const toolbar = document.createElement("div");
+  toolbar.className = "mode-toolbar";
+  const actions = [
+    ["cube", "shapeCube"], ["sphere", "shapeSphere"], ["pyramid", "shapePyramid"]
+  ];
+  actions.forEach(([shape, label]) => {
+    const button = makeButton(t(label), () => { sceneShapes.push(shape); updateSceneCount(); });
+    toolbar.append(button);
+  });
+  const count = document.createElement("span");
+  count.className = "mode-description";
+  count.id = "scene-count";
+  count.textContent = `${t("shapeCount")} ${sceneShapes.length}`;
+  toolbar.append(count);
+  panel.append(toolbar);
+  const stage = document.createElement("div");
+  stage.className = "scene-stage";
+  stage.innerHTML = renderSceneSvg();
+  panel.append(stage);
+  function updateSceneCount() {
+    count.textContent = `${t("shapeCount")} ${sceneShapes.length}`;
+    stage.innerHTML = renderSceneSvg();
+  }
+}
+
+function renderSceneSvg() {
+  const shapes = sceneShapes.slice(-5);
+  const shapesSvg = shapes.map((shape, index) => {
+    const x = 70 + index * 63;
+    if (shape === "sphere") return `<circle cx="${x + 25}" cy="118" r="23" fill="url(#sphere)" stroke="#333" stroke-width="1"/>`;
+    if (shape === "pyramid") return `<path d="M${x} 138  ${x + 25} 83 ${x + 50} 138z" fill="#e1e0da" stroke="#333"/><path d="m${x + 25} 83 0 55m-25-0 25-16 25 16" fill="none" stroke="#777"/>`;
+    return `<path d="m${x} 111 25-14 25 14-25 14z" fill="#deddd7" stroke="#333"/><path d="M${x} 111v28l25 15v-29m25-14v28l-25 15" fill="#eee" stroke="#333"/><path d="m${x + 25} 97v28l25-14" fill="none" stroke="#999"/>`;
+  }).join("");
+  return `<svg viewBox="0 0 430 220" role="img" aria-label="Primitive 3D scene">
+    <defs><radialGradient id="sphere" cx="35%" cy="28%"><stop stop-color="#fff"/><stop offset="1" stop-color="#c5c4bd"/></radialGradient></defs>
+    <path d="M36 162h360" stroke="#aaa9a1" stroke-dasharray="3 5"/>${shapesSvg}
+  </svg>`;
+}
+
+function makeButton(label, callback) {
+  const button = document.createElement("button");
+  button.className = "mode-action";
+  button.textContent = label;
+  button.addEventListener("click", callback);
+  return button;
+}
+
+function renderDrawing(panel) {
+  addModeHeading(panel, t("drawTitle"), t("drawHint"));
+  const toolbar = document.createElement("div");
+  toolbar.className = "mode-toolbar";
+  const clear = makeButton(t("clearDrawing"), () => {
+    state.drawing = null;
+    persist();
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    notify(t("resetDrawing"));
+  });
+  toolbar.append(clear);
+  panel.append(toolbar);
+  const canvas = document.createElement("canvas");
+  canvas.className = "sketch-canvas";
+  canvas.width = 1200;
+  canvas.height = 600;
+  panel.append(canvas);
+  const ctx = canvas.getContext("2d");
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (state.drawing) {
+    const image = new Image();
+    image.onload = () => ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.src = state.drawing;
+  }
+  let drawing = false;
+  let dirty = false;
+  let lastSave = 0;
+  const point = (event) => {
+    const bounds = canvas.getBoundingClientRect();
+    return { x: (event.clientX - bounds.left) * canvas.width / bounds.width, y: (event.clientY - bounds.top) * canvas.height / bounds.height };
+  };
+  canvas.addEventListener("pointerdown", (event) => {
+    drawing = true;
+    dirty = true;
+    const p = point(event);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drawing) return;
+    const p = point(event);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  });
+  canvas.addEventListener("pointerup", () => { drawing = false; saveDrawing(); });
+  canvas.addEventListener("pointercancel", () => { drawing = false; saveDrawing(); });
+  function saveDrawing() {
+    if (!dirty) return;
+    try {
+      state.drawing = canvas.toDataURL("image/png");
+      persist();
+      lastSave = Date.now();
+      dirty = false;
+    } catch (error) {
+      console.error("Could not save the drawing:", error);
+      if (Date.now() - lastSave > 2000) notify("Не удалось сохранить рисунок.");
+    }
+  }
+}
+
+function renderDiagram(panel) {
+  addModeHeading(panel, t("diagramTitle"), t("diagramDescription"));
+  const toolbar = document.createElement("div");
+  toolbar.className = "mode-toolbar";
+  const board = document.createElement("div");
+  board.className = "diagram-board";
+  const line = document.createElement("div");
+  line.className = "diagram-line";
+  board.append(line);
+  [["node-a", "Вход", "Начало"], ["node-b", "Идея", "Процесс"], ["node-c", "Результат", "Выход"]].forEach((data) => board.append(makeNode(...data)));
+  toolbar.append(makeButton(t("addNode"), () => {
+    const name = window.prompt(t("nodeName"), t("untitled"));
+    if (name) board.append(makeNode("node-extra", name, "Блок"));
+  }));
+  panel.append(toolbar, board);
+}
+
+function makeNode(position, title, subtitle) {
+  const node = document.createElement("button");
+  node.className = `diagram-node ${position}`;
+  node.innerHTML = `<span></span><small></small>`;
+  node.querySelector("span").textContent = title;
+  node.querySelector("small").textContent = subtitle;
+  node.addEventListener("click", () => {
+    const name = window.prompt(t("nodeName"), node.querySelector("span").textContent);
+    if (name) node.querySelector("span").textContent = name;
+  });
+  return node;
+}
+
+function renderMath(panel) {
+  addModeHeading(panel, t("mathTitle"), "");
+  const calc = document.createElement("div");
+  calc.className = "math-panel";
+  const display = document.createElement("div");
+  display.className = "math-display";
+  const label = document.createElement("label");
+  label.textContent = t("calcLabel");
+  label.htmlFor = "math-expression";
+  const row = document.createElement("div");
+  row.className = "math-input-row";
+  const input = document.createElement("input");
+  input.id = "math-expression";
+  input.className = "math-input";
+  input.value = "sqrt(144) + sin(pi / 2) * 3";
+  input.autocomplete = "off";
+  const calculate = makeButton(t("calculate"), calculateValue);
+  const result = document.createElement("div");
+  result.className = "math-result";
+  result.setAttribute("aria-live", "polite");
+  result.textContent = "15";
+  const hint = document.createElement("p");
+  hint.className = "math-hint";
+  hint.textContent = t("calcHint");
+  row.append(input, calculate);
+  display.append(label, row, result, hint);
+  calc.append(display);
+  panel.append(calc);
+  input.addEventListener("keydown", (event) => { if (event.key === "Enter") calculateValue(); });
+  function calculateValue() {
+    try {
+      const value = evaluateExpression(input.value);
+      if (!Number.isFinite(value)) throw new Error("Result is not finite");
+      result.textContent = new Intl.NumberFormat(language === "ru" ? "ru-RU" : "en-US", { maximumFractionDigits: 10 }).format(value);
+      result.style.color = "#282823";
+    } catch {
+      result.textContent = t("calcError");
+      result.style.color = "#a4473d";
+    }
+  }
+}
+
+function evaluateExpression(source) {
+  const tokens = source.match(/\s*(?:(\d*\.?\d+(?:e[+-]?\d+)?)|(pi|sqrt|sin|cos|tan|abs|log|ln|e)|([()+\-*/^]))\s*/igy);
+  if (!tokens || tokens.join("").replace(/\s/g, "") !== source.replace(/\s/g, "")) throw new Error("Invalid token");
+  const values = tokens.map((token) => token.trim().toLowerCase());
+  let index = 0;
+  const peek = () => values[index];
+  const take = () => values[index++];
+  const parsePrimary = () => {
+    const token = take();
+    if (token === "(") {
+      const value = parseSum();
+      if (take() !== ")") throw new Error("Missing closing parenthesis");
+      return value;
+    }
+    if (token === "+" || token === "-") {
+      const value = parseUnary();
+      return token === "-" ? -value : value;
+    }
+    if (token === "pi") return Math.PI;
+    if (token === "e") return Math.E;
+    if (["sqrt", "sin", "cos", "tan", "abs", "log", "ln"].includes(token)) {
+      const wrapped = peek() === "(";
+      if (wrapped) take();
+      const value = parseSum();
+      if (wrapped && take() !== ")") throw new Error("Missing closing parenthesis");
+      return ({ sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs, log: Math.log10, ln: Math.log })[token](value);
+    }
+    if (token && /^\d/.test(token)) return Number(token);
+    throw new Error("Expected a number");
+  };
+  const parseUnary = () => parsePrimary();
+  const parsePower = () => {
+    let value = parsePrimary();
+    if (peek() === "^") { take(); value **= parseUnary(); }
+    return value;
+  };
+  const parseProduct = () => {
+    let value = parsePower();
+    while (peek() === "*" || peek() === "/") {
+      const op = take();
+      const rhs = parsePower();
+      value = op === "*" ? value * rhs : value / rhs;
+    }
+    return value;
+  };
+  const parseSum = () => {
+    let value = parseProduct();
+    while (peek() === "+" || peek() === "-") {
+      const op = take();
+      const rhs = parseProduct();
+      value = op === "+" ? value + rhs : value - rhs;
+    }
+    return value;
+  };
+  const result = parseSum();
+  if (index !== values.length) throw new Error("Unexpected token");
+  return result;
+}
+
+function importFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.addEventListener("load", () => {
+    state.files[file.name] = String(reader.result);
+    persist();
+    openFile(file.name);
+    notify(t("fileCreated"));
+  });
+  reader.addEventListener("error", () => notify("Не удалось открыть файл."));
+  reader.readAsText(file);
+}
+
+document.getElementById("code-editor").addEventListener("input", (event) => {
+  document.getElementById("unsaved-indicator").hidden = false;
+  updateLineNumbers();
+  const textBeforeCursor = event.target.value.slice(0, event.target.selectionStart);
+  const line = textBeforeCursor.split("\n");
+  document.getElementById("cursor-position").textContent = language === "ru" ? `Строка ${line.length}, столбец ${line.at(-1).length + 1}` : `Ln ${line.length}, Col ${line.at(-1).length + 1}`;
+});
+document.getElementById("code-editor").addEventListener("keydown", (event) => {
+  if (event.key === "Tab") {
+    event.preventDefault();
+    const editor = event.currentTarget;
+    const start = editor.selectionStart;
+    editor.setRangeText("  ", start, editor.selectionEnd, "end");
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
+document.getElementById("code-editor").addEventListener("scroll", (event) => {
+  document.getElementById("line-numbers").scrollTop = event.target.scrollTop;
+});
+document.getElementById("code-editor").addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); runJavaScript(); }
+});
+document.getElementById("file-tree").addEventListener("click", (event) => {
+  const item = event.target.closest("[data-file]");
+  if (item) openFile(item.dataset.file);
+});
+document.getElementById("new-file").addEventListener("click", newFile);
+document.getElementById("new-folder").addEventListener("click", newFolder);
+document.getElementById("save-file").addEventListener("click", saveFile);
+document.getElementById("run-file").addEventListener("click", runJavaScript);
+document.getElementById("close-tab").addEventListener("click", () => notify(t("noFile")));
+document.getElementById("clear-output").addEventListener("click", () => document.getElementById("terminal-output").replaceChildren());
+document.getElementById("language-toggle").addEventListener("click", () => {
+  language = language === "ru" ? "en" : "ru";
+  state.language = language;
+  persist();
+  applyLanguage();
+});
+document.querySelectorAll(".view-tab").forEach((tab) => tab.addEventListener("click", () => {
+  activeView = tab.dataset.view;
+  renderView();
+}));
+document.getElementById("reset-workspace").addEventListener("click", () => {
+  if (activeView === "3d") {
+    sceneShapes = ["cube", "sphere", "pyramid"];
+    renderView();
+  } else if (activeView === "draw") {
+    state.drawing = null;
+    persist();
+    renderView();
+  } else {
+    activeView = "code";
+    renderView();
+  }
+});
+document.getElementById("import-file").addEventListener("change", (event) => {
+  importFile(event.target.files[0]);
+  event.target.value = "";
+});
+document.querySelectorAll(".menu-bar [data-menu]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const actions = {
+      file: () => { const choice = window.prompt(`${t("menuFile")}: 1 — ${t("createFile")}, 2 — ${t("menuImport")}`, "1"); if (choice === "1") newFile(); else if (choice === "2") document.getElementById("import-file").click(); },
+      edit: () => document.getElementById("code-editor").focus(),
+      selection: () => document.getElementById("code-editor").select(),
+      view: () => { activeView = "code"; renderView(); },
+      go: () => { const query = window.prompt(t("searchPrompt")); if (query) { const found = Object.keys(state.files).find((name) => name.includes(query)); if (found) openFile(found); else notify(t("noFile")); } },
+      run: runJavaScript,
+      terminal: () => document.getElementById("terminal-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }),
+      help: () => notify("Comrade Snowfall · Creative IDE · 0.1.0")
+    };
+    actions[button.dataset.menu]?.();
+  });
+});
+window.addEventListener("message", (event) => {
+  if (!executionFrame || event.source !== executionFrame.contentWindow || !event.data?.snowfall) return;
+  if (event.data.type === "done") {
+    stopExecution();
+    return;
+  }
+  const text = event.data.args.join(" ");
+  appendOutput(text, event.data.type === "error" ? "error" : event.data.type === "warn" ? "warning" : "");
+});
+window.addEventListener("beforeunload", () => {
+  if (state.activeFile && document.getElementById("unsaved-indicator").hidden === false) saveActiveWithoutNotification();
+  stopExecution();
+});
+
+state.activeFile = state.activeFile || "main.js";
+openFile(activeFile());
+applyLanguage();
