@@ -27,11 +27,11 @@
           <button data-menu="help" data-i18n="menuHelp">Справка</button>
         </nav>
         <div class="titlebar-actions">
-          <span class="project-name">snowfall-studio</span>
+          <span class="project-name" id="window-project-name">ComradeSnowfall</span>
           <button id="language-toggle" class="language-toggle" aria-label="Switch language">EN</button>
-          <button class="window-dot minimize" aria-label="Minimize"></button>
-          <button class="window-dot maximize" aria-label="Maximize"></button>
-          <button class="window-dot close" aria-label="Close"></button>
+          <button class="window-control minimize" data-window-action="minimize" aria-label="Minimize">─</button>
+          <button class="window-control maximize" data-window-action="maximize" aria-label="Maximize">□</button>
+          <button class="window-control close" data-window-action="close" aria-label="Close">×</button>
         </div>
       </header>
 
@@ -61,8 +61,10 @@
             </button>
           </div>
           <div class="project-heading">
-            <svg viewBox="0 0 24 24"><path d="m9 18 6-12M4 8l-4 4 4 4m16-8 4 4-4 4"/></svg>
-            <span>SNOWFALL-STUDIO</span>
+            <button id="open-project" class="project-open" title="Open project folder">
+              <svg viewBox="0 0 24 24"><path d="m9 18 6-12M4 8l-4 4 4 4m16-8 4 4-4 4"/></svg>
+              <span id="project-folder-name">COMRADESNOWFALL</span>
+            </button>
             <button id="new-folder" class="icon-button subtle" aria-label="New folder" title="New folder">
               <svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/><path d="M12 11v5m-2.5-2.5h5"/></svg>
             </button>
@@ -84,6 +86,10 @@
               <button id="close-tab" class="tab-close" aria-label="Close tab">×</button>
             </div>
             <div class="tab-actions">
+              <button id="compile-file" class="tool-button compile-button" title="Compile" data-i18n-title="compile">
+                <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+                <span data-i18n="compile">Проверить</span>
+              </button>
               <button id="save-file" class="tool-button" title="Save">
                 <svg viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></svg>
               </button>

@@ -1,0 +1,18 @@
+{
+  "name": "comrade-snowfall",
+  "version": "0.1.0",
+  "description": "Creative development environment for code, geometry, diagrams, and mathematics.",
+  "main": "electron/main.cjs",
+  "author": "commonDegradation",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "check": "node --check app.js && node --check electron/main.cjs && node --check electron/preload.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true
+  }
+}

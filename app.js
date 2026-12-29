@@ -1,6 +1,6 @@
 const STORAGE_KEY = "comrade-snowfall.workspace.v1";
 const starterFiles = {
-  "main.js": `// Comrade Snowfall — творческая лаборатория
+  "src/main.js": `// Comrade Snowfall — творческая лаборатория
 // Измени код и нажми «Запустить», чтобы увидеть вывод.
 
 function createScene() {
@@ -15,7 +15,7 @@ function drawSnowflake() {
 
 createScene();
 console.log("Добро пожаловать в Comrade Snowfall", drawSnowflake());`,
-  "scene.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  "src/scene.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
   <circle cx="160" cy="100" r="58" fill="none" stroke="#222" />
   <path d="M160 35v130M104 67l112 66M104 133l112-66" stroke="#222" />
 </svg>`,
@@ -30,7 +30,9 @@ const fileIcons = { "js": "JS", "mjs": "JS", "ts": "TS", "svg": "◇", "json": "
 const translations = {
   ru: {
     menuFile: "Файл", menuEdit: "Правка", menuSelection: "Выделение", menuView: "Вид", menuGo: "Переход", menuRun: "Запуск", menuTerminal: "Терминал", menuHelp: "Справка",
-    explorer: "Проводник", outline: "Структура файла", run: "Запустить", workbench: "ТВОРЧЕСКАЯ СРЕДА", heading: "От идеи — к форме.",
+    explorer: "Проводник", outline: "Структура файла", run: "Запустить", compile: "Проверить", openProject: "Открыть папку проекта",
+    fileReadError: "Не удалось открыть файл:", fileSaveError: "Не удалось сохранить файл:", fileCreateError: "Не удалось создать:", projectOpenError: "Не удалось открыть проект:",
+    workbench: "ТВОРЧЕСКАЯ СРЕДА", heading: "От идеи — к форме.",
     subheading: "Код, геометрия и свободное творчество — в одном пространстве.", viewCode: "Код", view3d: "3D", viewDraw: "Рисунок", viewDiagram: "Схема", viewMath: "Математика",
     autosaved: "Сохранено локально", canvas: "Холст", ready: "Готово", welcome: "Добро пожаловать в лабораторию", sample: "ПЕРВЫЙ ЭСКИЗ",
     artifactName: "Снежинка № 01", artifactDescription: "Векторная форма · 6 осей", floatingNote: "Маленькая идея.<br>Большое пространство.",
@@ -52,7 +54,9 @@ const translations = {
   },
   en: {
     menuFile: "File", menuEdit: "Edit", menuSelection: "Selection", menuView: "View", menuGo: "Go", menuRun: "Run", menuTerminal: "Terminal", menuHelp: "Help",
-    explorer: "Explorer", outline: "File outline", run: "Run", workbench: "CREATIVE WORKBENCH", heading: "From an idea to a form.",
+    explorer: "Explorer", outline: "File outline", run: "Run", compile: "Check", openProject: "Open project folder",
+    fileReadError: "Could not open file:", fileSaveError: "Could not save file:", fileCreateError: "Could not create:", projectOpenError: "Could not open project:",
+    workbench: "CREATIVE WORKBENCH", heading: "From an idea to a form.",
     subheading: "Code, geometry, and creative freedom — in one workspace.", viewCode: "Code", view3d: "3D", viewDraw: "Drawing", viewDiagram: "Diagram", viewMath: "Math",
     autosaved: "Saved locally", canvas: "Canvas", ready: "Ready", welcome: "Welcome to the creative lab", sample: "FIRST SKETCH",
     artifactName: "Snowflake No. 01", artifactDescription: "Vector form · 6 axes", floatingNote: "A small idea.<br>A world of space.",
@@ -80,6 +84,9 @@ let language = state.language || "ru";
 let executionFrame;
 let executionTimer;
 let sceneShapes = ["cube", "sphere", "pyramid"];
+let projectName = "ComradeSnowfall";
+let collapsedFolders = new Set();
+const nativeApp = Boolean(window.snowfall);
 
 function loadState() {
   try {
@@ -92,7 +99,9 @@ function loadState() {
 }
 
 function persist() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ files: state.files, folders: state.folders, language, drawing: state.drawing }));
+  const savedState = { language, drawing: state.drawing };
+  if (!nativeApp) Object.assign(savedState, { files: state.files, folders: state.folders });
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
 }
 
 function t(key) {
@@ -109,56 +118,129 @@ function applyLanguage() {
   document.getElementById("language-toggle").textContent = language === "ru" ? "EN" : "RU";
   document.getElementById("new-file").title = t("createFile");
   document.getElementById("new-folder").title = t("createFolder");
+  document.getElementById("open-project").title = t("openProject");
+  document.getElementById("compile-file").title = t("compile");
+  document.querySelectorAll("[data-window-action]").forEach((button) => {
+    button.title = ({ minimize: language === "ru" ? "Свернуть" : "Minimize", maximize: language === "ru" ? "Развернуть" : "Maximize", close: language === "ru" ? "Закрыть" : "Close" })[button.dataset.windowAction];
+  });
   document.getElementById("code-editor").setAttribute("aria-label", t("codeTitle"));
   renderTree();
   renderView();
 }
 
 function activeFile() {
-  return state.activeFile && Object.hasOwn(state.files, state.activeFile) ? state.activeFile : "main.js";
+  return state.activeFile && Object.hasOwn(state.files, state.activeFile) ? state.activeFile : "src/main.js";
+}
+
+async function loadNativeProject(project) {
+  if (!project) return;
+  projectName = project.name;
+  state.files = Object.fromEntries(project.files.map((filePath) => [filePath, ""]));
+  state.folders = [...new Set([...(project.folders || []), ...project.files.flatMap((filePath) => {
+    const segments = filePath.split("/");
+    return segments.slice(0, -1).map((_, index) => segments.slice(0, index + 1).join("/"));
+  })])];
+  document.getElementById("window-project-name").textContent = project.name;
+  document.getElementById("project-folder-name").textContent = project.name.toUpperCase();
+  renderTree();
+  const nextFile = state.files[state.activeFile] !== undefined ? state.activeFile : project.files[0];
+  if (nextFile) await openFile(nextFile);
+  else {
+    state.activeFile = undefined;
+    document.getElementById("code-editor").value = "";
+    document.getElementById("active-tab-name").textContent = "";
+    document.getElementById("pane-file-name").textContent = "";
+    updateLineNumbers();
+  }
+}
+
+async function openProject() {
+  if (!nativeApp) return notify(t("openProject"));
+  try {
+    const project = await window.snowfall.openProject();
+    if (project) await loadNativeProject(project);
+  } catch (error) {
+    notify(`${t("projectOpenError")} ${error.message}`);
+  }
 }
 
 function extensionOf(name) {
-  return name.includes(".") ? name.split(".").pop().toLowerCase() : "txt";
+  const filename = name.split("/").at(-1);
+  return filename.includes(".") ? filename.split(".").pop().toLowerCase() : "txt";
 }
 
 function renderTree() {
   const tree = document.getElementById("file-tree");
   tree.replaceChildren();
-  const folder = makeTreeItem("src", "folder", false);
-  tree.append(folder);
-  Object.keys(state.files).forEach((name) => {
-    const item = makeTreeItem(name, "file", name === activeFile());
-    item.classList.add("nested");
-    item.dataset.file = name;
-    tree.append(item);
-  });
-  state.folders.forEach((name) => tree.append(makeTreeItem(name, "folder", false)));
+  const entries = new Set([...Object.keys(state.files), ...state.folders]);
+  function appendDirectory(container, directory, depth) {
+    const prefix = directory ? `${directory}/` : "";
+    const children = [...entries]
+      .filter((entry) => entry.startsWith(prefix) && entry !== directory)
+      .map((entry) => entry.slice(prefix.length))
+      .filter((entry) => entry && !entry.includes("/"));
+    const childFolders = new Set([...entries]
+      .filter((entry) => entry.startsWith(prefix) && entry !== directory)
+      .map((entry) => entry.slice(prefix.length).split("/")[0])
+      .filter((entry) => {
+        const candidate = prefix + entry;
+        return [...entries].some((value) => value.startsWith(`${candidate}/`)) || state.folders.includes(candidate);
+      }));
+    children.filter((name) => !childFolders.has(name)).forEach((name) => {
+      const filePath = prefix + name;
+      container.append(makeTreeItem(filePath, "file", filePath === activeFile(), depth));
+    });
+    childFolders.forEach((name) => {
+      const folderPath = prefix + name;
+      const folder = makeTreeItem(folderPath, "folder", false, depth);
+      const childList = document.createElement("div");
+      childList.className = "file-children";
+      childList.hidden = collapsedFolders.has(folderPath);
+      appendDirectory(childList, folderPath, depth + 1);
+      container.append(folder, childList);
+    });
+  }
+  appendDirectory(tree, "", 0);
 }
 
-function makeTreeItem(name, kind, selected) {
+function makeTreeItem(filePath, kind, selected, depth) {
+  const name = filePath.split("/").at(-1);
   const item = document.createElement("button");
   item.className = `tree-item ${kind}${selected ? " selected" : ""}`;
+  item.style.setProperty("--tree-depth", depth);
   item.setAttribute("role", "treeitem");
   const icon = document.createElement("span");
   const ext = extensionOf(name);
   icon.className = `tree-icon ${ext}`;
-  icon.textContent = kind === "folder" ? "⌄" : (fileIcons[ext] || "·");
+  icon.textContent = kind === "folder" ? (collapsedFolders.has(filePath) ? "›" : "⌄") : (fileIcons[ext] || "·");
   const label = document.createElement("span");
   label.textContent = name;
   item.append(icon, label);
-  if (kind === "folder") item.addEventListener("click", () => item.classList.toggle("collapsed"));
+  if (kind === "folder") {
+    item.dataset.directory = filePath;
+    item.setAttribute("aria-expanded", String(!collapsedFolders.has(filePath)));
+  } else item.dataset.file = filePath;
   return item;
 }
 
-function openFile(name) {
+async function openFile(name) {
   if (!Object.hasOwn(state.files, name)) return;
+  if (nativeApp) {
+    try {
+      state.files[name] = await window.snowfall.readFile(name);
+    } catch (error) {
+      notify(`${t("fileReadError")} ${error.message}`);
+      return;
+    }
+  }
   state.activeFile = name;
+  const filename = name.split("/").at(-1);
   const editor = document.getElementById("code-editor");
   editor.value = state.files[name];
-  document.getElementById("active-tab-name").textContent = name;
-  document.getElementById("pane-file-name").textContent = name;
-  document.getElementById("breadcrumb-name").textContent = name;
+  document.getElementById("active-tab-name").textContent = filename;
+  document.getElementById("pane-file-name").textContent = filename;
+  document.getElementById("breadcrumb-name").textContent = filename;
+  document.querySelector(".breadcrumb > span:first-child").textContent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : projectName;
   document.getElementById("language-label").textContent = languageName(extensionOf(name));
   document.getElementById("status-language").textContent = languageName(extensionOf(name));
   document.querySelector(".js-badge").textContent = fileIcons[extensionOf(name)] || "T";
@@ -176,66 +258,87 @@ function updateLineNumbers() {
   document.getElementById("line-numbers").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
 }
 
-function saveFile() {
+async function saveFile() {
   if (!state.activeFile) return;
-  state.files[activeFile()] = document.getElementById("code-editor").value;
-  persist();
-  document.getElementById("unsaved-indicator").hidden = true;
-  notify(t("saved"));
+  try {
+    await saveActiveWithoutNotification();
+    notify(t("saved"));
+  } catch (error) {
+    notify(`${t("fileSaveError")} ${error.message}`);
+  }
 }
 
-function newFile() {
-  const name = window.prompt(t("newFilePrompt"), "untitled.js");
+async function newFile() {
+  const currentFolder = activeFile().includes("/") ? activeFile().slice(0, activeFile().lastIndexOf("/") + 1) : "";
+  const name = window.prompt(t("newFilePrompt"), `${currentFolder}untitled.js`);
   if (!name) return;
   const cleanName = name.trim().replace(/^\/+/, "");
-  if (!cleanName || cleanName.includes("..") || cleanName.includes("\\")) return;
+  if (!cleanName || cleanName.split(/[\\/]/).includes("..")) return;
   if (Object.hasOwn(state.files, cleanName)) return notify(t("fileExists"));
-  state.files[cleanName] = "";
-  persist();
-  openFile(cleanName);
-  notify(t("fileCreated"));
+  try {
+    if (nativeApp) await window.snowfall.createFile(cleanName);
+    state.files[cleanName] = "";
+    persist();
+    await openFile(cleanName);
+    notify(t("fileCreated"));
+  } catch (error) {
+    notify(`${t("fileCreateError")} ${error.message}`);
+  }
 }
 
-function newFolder() {
-  const name = window.prompt(t("newFolderPrompt"));
+async function newFolder() {
+  const currentFolder = activeFile().includes("/") ? activeFile().slice(0, activeFile().lastIndexOf("/") + 1) : "";
+  const name = window.prompt(t("newFolderPrompt"), currentFolder);
   if (!name) return;
   const cleanName = name.trim();
-  if (!cleanName || cleanName.includes("/") || cleanName.includes("..")) return;
-  if (!state.folders.includes(cleanName)) state.folders.push(cleanName);
-  persist();
-  renderTree();
-  notify(t("folderCreated"));
+  if (!cleanName || cleanName.split(/[\\/]/).includes("..")) return;
+  try {
+    if (nativeApp) await window.snowfall.createFolder(cleanName);
+    if (!state.folders.includes(cleanName)) state.folders.push(cleanName);
+    persist();
+    renderTree();
+    notify(t("folderCreated"));
+  } catch (error) {
+    notify(`${t("fileCreateError")} ${error.message}`);
+  }
 }
 
-function compileJavaScript() {
+async function compileJavaScript() {
   const name = activeFile();
   if (!["js", "mjs"].includes(extensionOf(name))) {
     appendOutput(t("unsupportedRun"), "warning");
     return;
   }
-  saveActiveWithoutNotification();
   try {
-    new Function(document.getElementById("code-editor").value);
+    await saveActiveWithoutNotification();
+    if (nativeApp) await window.snowfall.compileFile(name);
+    else new Function(document.getElementById("code-editor").value);
     appendOutput(t("compileOk"), "success");
   } catch (error) {
     appendOutput(`${t("compileError")} ${error.message}`, "error");
   }
 }
 
-function saveActiveWithoutNotification() {
+async function saveActiveWithoutNotification() {
   if (!state.activeFile) return;
   state.files[activeFile()] = document.getElementById("code-editor").value;
+  if (nativeApp) await window.snowfall.saveFile(activeFile(), state.files[activeFile()]);
   persist();
   document.getElementById("unsaved-indicator").hidden = true;
 }
 
-function runJavaScript() {
+async function runJavaScript() {
   const name = activeFile();
   if (!["js", "mjs"].includes(extensionOf(name))) {
     appendOutput(t("unsupportedRun"), "warning");
     return;
   }
-  saveActiveWithoutNotification();
+  try {
+    await saveActiveWithoutNotification();
+  } catch (error) {
+    appendOutput(`${t("fileSaveError")} ${error.message}`, "error");
+    return;
+  }
   try {
     new Function(document.getElementById("code-editor").value);
   } catch (error) {
@@ -580,11 +683,19 @@ function evaluateExpression(source) {
 function importFile(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.addEventListener("load", () => {
-    state.files[file.name] = String(reader.result);
-    persist();
-    openFile(file.name);
-    notify(t("fileCreated"));
+  reader.addEventListener("load", async () => {
+    try {
+      state.files[file.name] = String(reader.result);
+      if (nativeApp) {
+        await window.snowfall.createFile(file.name);
+        await window.snowfall.saveFile(file.name, state.files[file.name]);
+      }
+      persist();
+      await openFile(file.name);
+      notify(t("fileCreated"));
+    } catch (error) {
+      notify(`${t("fileCreateError")} ${error.message}`);
+    }
   });
   reader.addEventListener("error", () => notify("Не удалось открыть файл."));
   reader.readAsText(file);
@@ -615,12 +726,27 @@ document.getElementById("code-editor").addEventListener("keydown", (event) => {
 });
 document.getElementById("file-tree").addEventListener("click", (event) => {
   const item = event.target.closest("[data-file]");
-  if (item) openFile(item.dataset.file);
+  if (item) {
+    openFile(item.dataset.file);
+    return;
+  }
+  const folder = event.target.closest("[data-directory]");
+  if (folder) {
+    const directory = folder.dataset.directory;
+    if (collapsedFolders.has(directory)) collapsedFolders.delete(directory);
+    else collapsedFolders.add(directory);
+    renderTree();
+  }
 });
 document.getElementById("new-file").addEventListener("click", newFile);
 document.getElementById("new-folder").addEventListener("click", newFolder);
+document.getElementById("open-project").addEventListener("click", openProject);
 document.getElementById("save-file").addEventListener("click", saveFile);
 document.getElementById("run-file").addEventListener("click", runJavaScript);
+document.getElementById("compile-file").addEventListener("click", compileJavaScript);
+document.querySelectorAll("[data-window-action]").forEach((button) => {
+  button.addEventListener("click", () => window.snowfall?.controlWindow(button.dataset.windowAction));
+});
 document.getElementById("close-tab").addEventListener("click", () => notify(t("noFile")));
 document.getElementById("clear-output").addEventListener("click", () => document.getElementById("terminal-output").replaceChildren());
 document.getElementById("language-toggle").addEventListener("click", () => {
@@ -653,7 +779,7 @@ document.getElementById("import-file").addEventListener("change", (event) => {
 document.querySelectorAll(".menu-bar [data-menu]").forEach((button) => {
   button.addEventListener("click", () => {
     const actions = {
-      file: () => { const choice = window.prompt(`${t("menuFile")}: 1 — ${t("createFile")}, 2 — ${t("menuImport")}`, "1"); if (choice === "1") newFile(); else if (choice === "2") document.getElementById("import-file").click(); },
+      file: () => { const choice = window.prompt(`${t("menuFile")}: 1 — ${t("createFile")}, 2 — ${t("menuImport")}, 3 — ${t("openProject")}`, "1"); if (choice === "1") newFile(); else if (choice === "2") document.getElementById("import-file").click(); else if (choice === "3") openProject(); },
       edit: () => document.getElementById("code-editor").focus(),
       selection: () => document.getElementById("code-editor").select(),
       view: () => { activeView = "code"; renderView(); },
@@ -675,10 +801,15 @@ window.addEventListener("message", (event) => {
   appendOutput(text, event.data.type === "error" ? "error" : event.data.type === "warn" ? "warning" : "");
 });
 window.addEventListener("beforeunload", () => {
-  if (state.activeFile && document.getElementById("unsaved-indicator").hidden === false) saveActiveWithoutNotification();
+  if (!nativeApp && state.activeFile && document.getElementById("unsaved-indicator").hidden === false) saveActiveWithoutNotification();
   stopExecution();
 });
 
-state.activeFile = state.activeFile || "main.js";
+state.activeFile = state.activeFile || "src/main.js";
 openFile(activeFile());
 applyLanguage();
+if (nativeApp) {
+  window.snowfall.getProject()
+    .then(loadNativeProject)
+    .catch((error) => notify(`${t("projectOpenError")} ${error.message}`));
+}

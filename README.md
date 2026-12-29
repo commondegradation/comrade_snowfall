@@ -5,22 +5,23 @@ New mathematics IDE for devs.
 
 Comrade Snowfall is a starter for a creative development environment: an IDE-inspired code editor alongside small workspaces for 3D primitives, sketching, diagrams, and math.
 
-## Run locally
+## Run as an Electron app
 
-Open `index.html` in a recent browser, or serve the project directory:
+Install Node.js and npm, then run:
 
 ```bash
-python3 -m http.server 8000
+npm install
+npm start
 ```
 
-Then visit `http://localhost:8000`.
+On first launch, Snowfall creates a starter project in `Documents/ComradeSnowfall`. Use the project name in the explorer to open another folder. Files you edit are read from and saved directly to that project folder.
 
 ## Starter features
 
 - Russian and English UI.
-- File explorer with create/open/import and browser-local persistence.
-- JavaScript syntax check and execution in a sandboxed browser frame.
+- File explorer with native project-folder access, create/open/import, and filesystem saves.
+- JavaScript syntax check and execution in a sandboxed renderer frame.
 - Lightweight SVG primitive scene, freehand sketch canvas, flow diagram, and expression calculator.
-- No build step or external runtime dependencies.
+- Electron runtime with context isolation and a restricted preload bridge; no bundler is required.
 
-This is a front-end starter, not a native IDE: files and sketches are saved in the current browser profile. A production compiler, project filesystem, advanced 3D engine, and richer editors can be connected as the project grows. The optional Google Fonts stylesheet requires an internet connection; system font fallbacks are included.
+This is an early Electron starter rather than a full production IDE: JavaScript is the only connected compiler, the 3D scene uses lightweight SVG primitives, and language preferences and sketches are stored in the application's browser profile. The optional Google Fonts stylesheet requires an internet connection; system font fallbacks are included.
