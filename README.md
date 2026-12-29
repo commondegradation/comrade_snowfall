@@ -8,6 +8,16 @@ New mathematics IDE for devs.
 
 Comrade Snowfall is a starter for a creative development environment: an IDE-inspired code editor alongside small workspaces for 3D primitives, sketching, diagrams, and math.
 
+## Screenshots
+
+**Main workspace**
+
+![Comrade Snowfall main workspace](docs/screenshots/main-workspace.png)
+
+**Themes**
+
+![Comrade Snowfall theme settings](docs/screenshots/themes.png)
+
 ## Run as an Electron app
 
 Install Node.js and npm, then run:
