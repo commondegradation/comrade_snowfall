@@ -177,13 +177,13 @@ h1 { margin: 8px 0 5px; font: 400 21px var(--serif); letter-spacing: -.6px; }
   .floating-note { display: none; }
 }
 @media (max-width: 760px) {
-  .titlebar { padding-right: 9px; gap: 11px; }.menu-bar button:nth-child(n+4) { display: none; }.project-name { display: none; }
+  .titlebar { padding-right: 9px; gap: 11px; }.project-name { display: none; }
   .sidebar { width: 175px; flex-basis: 175px; }.workbench { flex-direction: column; overflow: auto; }
   .editor-pane { width: 100%; min-height: 210px; border-right: 0; border-bottom: 1px solid #e6e5df; }.preview-pane { min-height: 240px; }
   .editor-toolbar { padding: 12px; }.view-switcher { gap: 0; }.view-tab { padding: 7px; }
 }
 @media (max-width: 520px) {
-  .brand { gap: 5px; font-size: 10px; }.brand-logo { width: 18px; }.menu-bar button:nth-child(n+3) { display: none; }
+  .brand { gap: 5px; font-size: 10px; }.brand-logo { width: 18px; }
   .activity-bar { width: 38px; flex-basis: 38px; }.activity-button { width: 32px; }.sidebar { width: 145px; flex-basis: 145px; }
   .sidebar-heading { padding-left: 11px; }.titlebar-actions { gap: 8px; }.window-dot { width: 7px; height: 7px; }
   .workbench { margin-bottom: 8px; }.terminal-panel { height: 95px; flex-basis: 95px; margin-bottom: 7px; }
@@ -359,3 +359,86 @@ h1 { color: #f4f3f0; font-size: 19px; }
   .sidebar { width: 145px; flex-basis: 145px; }
   .terminal-panel { margin-right: 10px; margin-left: 10px; }
 }
+.brand { width: 28px; justify-content: center; }
+.brand-logo { width: 24px; height: 20px; }
+.menu-bar { min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.menu-bar::-webkit-scrollbar { display: none; }
+.workbench {
+  position: relative;
+  min-height: 0;
+  flex-direction: column;
+  margin-bottom: 11px;
+}
+.editor-pane {
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  flex: 1;
+  border: 0;
+}
+.editor-pane.empty .code-area { position: relative; }
+.editor-pane.empty .code-area::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #77766f;
+  content: attr(data-empty-message);
+  font: 11px var(--serif);
+}
+.editor-pane.empty #code-editor { visibility: hidden; }
+.mode-panel {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  padding: 18px;
+  color: #eeede9;
+  background: #101010;
+}
+.mode-panel .mode-title { color: #f0efec; }
+.mode-panel .mode-description { color: #aaa9a3; }
+.mode-panel .scene-stage,
+.mode-panel .diagram-board,
+.mode-panel .sketch-canvas { height: calc(100% - 65px); min-height: 220px; }
+.mode-panel .math-panel { max-width: 680px; }
+.toast[data-kind="error"] { border-color: #8c4a43; color: #ffe8e5; }
+.toast[data-kind="warning"] { border-color: #816a3b; color: #fff1d2; }
+.toast[data-kind="success"] { border-color: #58744d; color: #e4f4dc; }
+.action-dialog {
+  position: fixed;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(75vh, 620px);
+  padding: 22px;
+  overflow: auto;
+  border: 1px solid #3b3b39;
+  border-radius: 10px;
+  color: #eeede9;
+  background: #1b1b1a;
+  box-shadow: 0 20px 70px #0009;
+}
+.action-dialog::backdrop { background: #0009; }
+.dialog-title { margin: 0 30px 12px 0; font: 16px var(--serif); }
+.dialog-body { color: #b7b6b0; font-size: 11px; line-height: 1.65; }
+.dialog-body ul { margin: 0; padding-left: 18px; }
+.dialog-body li { padding: 3px 0; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 17px; }
+.dialog-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  color: #aaa9a3;
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+}
+.dialog-close:hover { color: white; background: #333; }
+.output-list { max-height: 45vh; overflow: auto; font: 10px/1.6 var(--mono); }
+.output-list p { margin: 0; padding: 4px 0; border-bottom: 1px solid #30302e; overflow-wrap: anywhere; }
+.output-list [data-kind="error"] { color: #e88c82; }
+.output-list [data-kind="warning"] { color: #d3b06b; }
+.output-list [data-kind="success"] { color: #a5c19a; }
+.quick-actions { min-height: 1px; }

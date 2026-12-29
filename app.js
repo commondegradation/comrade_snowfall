@@ -32,6 +32,13 @@ const translations = {
     menuFile: "Файл", menuEdit: "Правка", menuSelection: "Выделение", menuView: "Вид", menuGo: "Переход", menuRun: "Запуск", menuTerminal: "Терминал", menuHelp: "Справка",
     explorer: "Проводник", outline: "Структура файла", run: "Запустить", compile: "Проверить", openProject: "Открыть папку проекта",
     fileReadError: "Не удалось открыть файл:", fileSaveError: "Не удалось сохранить файл:", fileCreateError: "Не удалось создать:", projectOpenError: "Не удалось открыть проект:",
+    panelSearch: "Поиск", panelExtensions: "Расширения", panelSettings: "Настройки", searchHint: "Введите имя файла для поиска:", noResults: "Файл не найден.",
+    actionsTitle: "Действия", saveAction: "Сохранить", checkAction: "Проверить код", runAction: "Запустить код", newFileAction: "Создать файл",
+    moreActions: "Другие действия", closeTab: "Закрыть вкладку",
+    resetAction: "Сбросить текущий инструмент",
+    closeUnsaved: "Есть несохранённые изменения. Закрыть файл без сохранения?", emptyEditor: "Файл не открыт. Выберите файл в проводнике.",
+    outputTitle: "Вывод программы", noOutput: "Пока нет вывода.", languageSetting: "Язык интерфейса", projectSetting: "Папка проекта",
+    projectInfo: "Текущая папка проекта", extensionInfo: "Дополнительные расширения можно подключить позже.",
     workbench: "ТВОРЧЕСКАЯ СРЕДА", heading: "От идеи — к форме.",
     subheading: "Код, геометрия и свободное творчество — в одном пространстве.", viewCode: "Код", view3d: "3D", viewDraw: "Рисунок", viewDiagram: "Схема", viewMath: "Математика",
     autosaved: "Сохранено локально", canvas: "Холст", ready: "Готово", welcome: "Добро пожаловать в лабораторию", sample: "ПЕРВЫЙ ЭСКИЗ",
@@ -56,6 +63,13 @@ const translations = {
     menuFile: "File", menuEdit: "Edit", menuSelection: "Selection", menuView: "View", menuGo: "Go", menuRun: "Run", menuTerminal: "Terminal", menuHelp: "Help",
     explorer: "Explorer", outline: "File outline", run: "Run", compile: "Check", openProject: "Open project folder",
     fileReadError: "Could not open file:", fileSaveError: "Could not save file:", fileCreateError: "Could not create:", projectOpenError: "Could not open project:",
+    panelSearch: "Search", panelExtensions: "Extensions", panelSettings: "Settings", searchHint: "Enter a file name to search:", noResults: "File not found.",
+    actionsTitle: "Actions", saveAction: "Save", checkAction: "Check code", runAction: "Run code", newFileAction: "Create file",
+    moreActions: "More actions", closeTab: "Close tab",
+    resetAction: "Reset current workspace",
+    closeUnsaved: "There are unsaved changes. Close this file without saving?", emptyEditor: "No file is open. Choose a file in Explorer.",
+    outputTitle: "Program output", noOutput: "No output yet.", languageSetting: "Interface language", projectSetting: "Project folder",
+    projectInfo: "Current project folder", extensionInfo: "Additional extensions can be connected later.",
     workbench: "CREATIVE WORKBENCH", heading: "From an idea to a form.",
     subheading: "Code, geometry, and creative freedom — in one workspace.", viewCode: "Code", view3d: "3D", viewDraw: "Drawing", viewDiagram: "Diagram", viewMath: "Math",
     autosaved: "Saved locally", canvas: "Canvas", ready: "Ready", welcome: "Welcome to the creative lab", sample: "FIRST SKETCH",
@@ -86,6 +100,8 @@ let executionTimer;
 let sceneShapes = ["cube", "sphere", "pyramid"];
 let projectName = "ComradeSnowfall";
 let collapsedFolders = new Set();
+let outputHistory = [];
+let currentDialogAction;
 const nativeApp = Boolean(window.snowfall);
 
 function loadState() {
@@ -120,20 +136,33 @@ function applyLanguage() {
   document.getElementById("new-folder").title = t("createFolder");
   document.getElementById("open-project").title = t("openProject");
   document.getElementById("compile-file").title = t("compile");
+  document.getElementById("save-file").title = t("saveAction");
+  document.getElementById("run-file").title = t("runAction");
+  document.getElementById("more-actions").title = t("moreActions");
+  document.getElementById("close-tab").title = t("closeTab");
+  document.getElementById("close-tab").setAttribute("aria-label", t("closeTab"));
   document.querySelectorAll("[data-window-action]").forEach((button) => {
     button.title = ({ minimize: language === "ru" ? "Свернуть" : "Minimize", maximize: language === "ru" ? "Развернуть" : "Maximize", close: language === "ru" ? "Закрыть" : "Close" })[button.dataset.windowAction];
   });
   document.getElementById("code-editor").setAttribute("aria-label", t("codeTitle"));
+  document.getElementById("code-editor").placeholder = state.activeFile ? "" : t("emptyEditor");
+  document.querySelectorAll(".activity-button").forEach((button) => {
+    const key = ({ explorer: "explorer", search: "panelSearch", extensions: "panelExtensions" })[button.dataset.panel] || "panelSettings";
+    button.title = t(key);
+    if (button.dataset.panel) button.setAttribute("aria-label", t(key));
+    else button.setAttribute("aria-label", t("panelSettings"));
+  });
   renderTree();
   renderView();
 }
 
 function activeFile() {
-  return state.activeFile && Object.hasOwn(state.files, state.activeFile) ? state.activeFile : "src/main.js";
+  return state.activeFile && Object.hasOwn(state.files, state.activeFile) ? state.activeFile : undefined;
 }
 
 async function loadNativeProject(project) {
   if (!project) return;
+  if (state.activeFile && !document.getElementById("unsaved-indicator").hidden && !await askConfirm(t("closeUnsaved"))) return;
   projectName = project.name;
   state.files = Object.fromEntries(project.files.map((filePath) => [filePath, ""]));
   state.folders = [...new Set([...(project.folders || []), ...project.files.flatMap((filePath) => {
@@ -144,6 +173,7 @@ async function loadNativeProject(project) {
   document.getElementById("project-folder-name").textContent = project.name.toUpperCase();
   renderTree();
   const nextFile = state.files[state.activeFile] !== undefined ? state.activeFile : project.files[0];
+  state.activeFile = undefined;
   if (nextFile) await openFile(nextFile);
   else {
     state.activeFile = undefined;
@@ -225,6 +255,11 @@ function makeTreeItem(filePath, kind, selected, depth) {
 
 async function openFile(name) {
   if (!Object.hasOwn(state.files, name)) return;
+  if (state.activeFile === name && document.getElementById("code-editor").dataset.loadedFile === name) {
+    document.getElementById("code-editor").focus();
+    return;
+  }
+  if (state.activeFile && state.activeFile !== name && !document.getElementById("unsaved-indicator").hidden && !await askConfirm(t("closeUnsaved"))) return;
   if (nativeApp) {
     try {
       state.files[name] = await window.snowfall.readFile(name);
@@ -237,13 +272,16 @@ async function openFile(name) {
   const filename = name.split("/").at(-1);
   const editor = document.getElementById("code-editor");
   editor.value = state.files[name];
+  editor.dataset.loadedFile = name;
   document.getElementById("active-tab-name").textContent = filename;
   document.getElementById("pane-file-name").textContent = filename;
   document.getElementById("breadcrumb-name").textContent = filename;
   document.querySelector(".breadcrumb > span:first-child").textContent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : projectName;
   document.getElementById("language-label").textContent = languageName(extensionOf(name));
   document.getElementById("status-language").textContent = languageName(extensionOf(name));
-  document.querySelector(".js-badge").textContent = fileIcons[extensionOf(name)] || "T";
+  document.querySelectorAll(".js-badge").forEach((badge) => {
+    badge.textContent = fileIcons[extensionOf(name)] || "T";
+  });
   document.getElementById("unsaved-indicator").hidden = true;
   updateLineNumbers();
   renderTree();
@@ -269,8 +307,9 @@ async function saveFile() {
 }
 
 async function newFile() {
-  const currentFolder = activeFile().includes("/") ? activeFile().slice(0, activeFile().lastIndexOf("/") + 1) : "";
-  const name = window.prompt(t("newFilePrompt"), `${currentFolder}untitled.js`);
+  const currentPath = activeFile() || "";
+  const currentFolder = currentPath.includes("/") ? currentPath.slice(0, currentPath.lastIndexOf("/") + 1) : "";
+  const name = await askText(t("newFilePrompt"), `${currentFolder}untitled.js`, t("createFile"));
   if (!name) return;
   const cleanName = name.trim().replace(/^\/+/, "");
   if (!cleanName || cleanName.split(/[\\/]/).includes("..")) return;
@@ -287,8 +326,9 @@ async function newFile() {
 }
 
 async function newFolder() {
-  const currentFolder = activeFile().includes("/") ? activeFile().slice(0, activeFile().lastIndexOf("/") + 1) : "";
-  const name = window.prompt(t("newFolderPrompt"), currentFolder);
+  const currentPath = activeFile() || "";
+  const currentFolder = currentPath.includes("/") ? currentPath.slice(0, currentPath.lastIndexOf("/") + 1) : "";
+  const name = await askText(t("newFolderPrompt"), currentFolder, t("createFolder"));
   if (!name) return;
   const cleanName = name.trim();
   if (!cleanName || cleanName.split(/[\\/]/).includes("..")) return;
@@ -305,6 +345,7 @@ async function newFolder() {
 
 async function compileJavaScript() {
   const name = activeFile();
+  if (!name) return notify(t("emptyEditor"), "warning");
   if (!["js", "mjs"].includes(extensionOf(name))) {
     appendOutput(t("unsupportedRun"), "warning");
     return;
@@ -329,6 +370,7 @@ async function saveActiveWithoutNotification() {
 
 async function runJavaScript() {
   const name = activeFile();
+  if (!name) return notify(t("emptyEditor"), "warning");
   if (!["js", "mjs"].includes(extensionOf(name))) {
     appendOutput(t("unsupportedRun"), "warning");
     return;
@@ -346,13 +388,13 @@ async function runJavaScript() {
     return;
   }
   stopExecution();
-  appendOutput(t("running"));
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
   frame.title = "JavaScript preview sandbox";
   frame.hidden = true;
   document.body.append(frame);
   executionFrame = frame;
+  appendOutput(t("running"));
   const source = document.getElementById("code-editor").value;
   const safeSource = JSON.stringify(source).replace(/</g, "\\u003c");
   frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>
@@ -381,27 +423,227 @@ function stopExecution() {
 }
 
 function appendOutput(text, kind) {
-  const output = document.getElementById("terminal-output");
-  const line = document.createElement("div");
-  if (kind) line.dataset.kind = kind;
-  line.textContent = text;
-  output.append(line);
-  output.scrollTop = output.scrollHeight;
+  outputHistory.push({ text, kind });
+  if (outputHistory.length > 100) outputHistory.shift();
+  notify(text, kind);
 }
 
-function notify(message) {
+function notify(message, kind = "") {
   document.querySelector(".toast")?.remove();
   const toast = document.createElement("div");
   toast.className = "toast";
+  if (kind) toast.dataset.kind = kind;
   toast.textContent = message;
   document.body.append(toast);
   window.setTimeout(() => toast.remove(), 2200);
 }
 
+function showDialog(title, contents, actions = []) {
+  const dialog = document.getElementById("action-dialog");
+  const heading = document.createElement("h2");
+  heading.className = "dialog-title";
+  heading.textContent = title;
+  const body = document.createElement("div");
+  body.className = "dialog-body";
+  if (typeof contents === "string") {
+    const text = document.createElement("p");
+    text.textContent = contents;
+    body.append(text);
+  } else body.append(contents);
+  const actionBar = document.createElement("div");
+  actionBar.className = "dialog-actions";
+  actions.forEach(({ label, run }) => {
+    const button = document.createElement("button");
+    button.className = "mode-action";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      dialog.close();
+      run();
+    });
+    actionBar.append(button);
+  });
+  dialog.replaceChildren();
+  const close = document.createElement("button");
+  close.className = "dialog-close";
+  close.type = "button";
+  close.textContent = "×";
+  close.setAttribute("aria-label", language === "ru" ? "Закрыть" : "Close");
+  close.addEventListener("click", () => dialog.close());
+  dialog.append(close, heading, body, actionBar);
+  dialog.showModal();
+}
+
+function askText(title, initialValue, actionLabel) {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.className = "dialog-input";
+    input.value = initialValue || "";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    showDialog(title, input, [{
+      label: actionLabel,
+      run: () => resolve(input.value.trim())
+    }]);
+    const dialog = document.getElementById("action-dialog");
+    dialog.addEventListener("close", () => resolve(null), { once: true });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        dialog.querySelector(".dialog-actions button")?.click();
+      }
+    });
+    input.focus();
+    input.select();
+  });
+}
+
+function askConfirm(message) {
+  return new Promise((resolve) => {
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+    showDialog(language === "ru" ? "Подтверждение" : "Confirm", message, [
+      { label: language === "ru" ? "Отмена" : "Cancel", run: () => resolve(false) },
+      { label: language === "ru" ? "Продолжить" : "Continue", run: () => resolve(true) }
+    ]);
+    document.getElementById("action-dialog").addEventListener("close", () => resolve(false), { once: true });
+  });
+}
+
+function showFileMenu() {
+  const actions = [
+    { label: t("createFile"), run: newFile },
+    { label: t("menuImport"), run: () => document.getElementById("import-file").click() },
+    { label: t("openProject"), run: openProject }
+  ];
+  showDialog(t("menuFile"), t("actionsTitle"), actions);
+}
+
+function showOutput() {
+  const list = document.createElement("div");
+  list.className = "output-list";
+  if (!outputHistory.length) {
+    const empty = document.createElement("p");
+    empty.textContent = t("noOutput");
+    list.append(empty);
+  } else {
+    outputHistory.forEach(({ text, kind }) => {
+      const line = document.createElement("p");
+      line.textContent = text;
+      if (kind) line.dataset.kind = kind;
+      list.append(line);
+    });
+  }
+  showDialog(t("outputTitle"), list, [{
+    label: language === "ru" ? "Очистить" : "Clear",
+    run: () => { outputHistory = []; notify(t("noOutput")); }
+  }]);
+}
+
+function showQuickActions() {
+  const list = document.createElement("div");
+  list.className = "quick-actions";
+  showDialog(t("actionsTitle"), list, [
+    { label: t("saveAction"), run: saveFile },
+    { label: t("checkAction"), run: compileJavaScript },
+    { label: t("runAction"), run: runJavaScript },
+    { label: t("newFileAction"), run: newFile },
+    { label: t("resetAction"), run: resetActiveView },
+    { label: t("outputTitle"), run: showOutput }
+  ]);
+}
+
+async function openSearch() {
+  const query = await askText(t("panelSearch"), "", language === "ru" ? "Найти" : "Search");
+  if (!query) return;
+  const match = Object.keys(state.files).find((file) => file.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  if (match) {
+    document.getElementById("sidebar").hidden = false;
+    await openFile(match);
+  } else notify(t("noResults"));
+}
+
+function showExtensions() {
+  const list = document.createElement("ul");
+  ["JavaScript · syntax check and run", "SVG · vector artwork", "3D · primitive scene", "Math · expression calculator"].forEach((item) => {
+    const entry = document.createElement("li");
+    entry.textContent = item;
+    list.append(entry);
+  });
+  showDialog(t("panelExtensions"), list, [{ label: language === "ru" ? "Понятно" : "Got it", run: () => {} }]);
+}
+
+function showSettings() {
+  const settings = document.createElement("div");
+  settings.className = "settings-list";
+  const languageLabel = document.createElement("p");
+  languageLabel.textContent = `${t("languageSetting")}: ${language === "ru" ? "Русский" : "English"}`;
+  const projectLabel = document.createElement("p");
+  projectLabel.textContent = `${t("projectInfo")}: ${projectName}`;
+  settings.append(languageLabel, projectLabel);
+  showDialog(t("panelSettings"), settings, [
+    { label: language === "ru" ? "English" : "Русский", run: toggleLanguage },
+    { label: t("openProject"), run: openProject }
+  ]);
+}
+
+function toggleLanguage() {
+  language = language === "ru" ? "en" : "ru";
+  state.language = language;
+  persist();
+  applyLanguage();
+}
+
+function closeActiveFile() {
+  return closeActiveFileAsync();
+}
+
+async function closeActiveFileAsync() {
+  if (!state.activeFile) return;
+  if (!document.getElementById("unsaved-indicator").hidden && !await askConfirm(t("closeUnsaved"))) return;
+  state.activeFile = undefined;
+  document.getElementById("code-editor").value = "";
+  delete document.getElementById("code-editor").dataset.loadedFile;
+  document.getElementById("active-tab-name").textContent = "";
+  document.getElementById("pane-file-name").textContent = "";
+  document.getElementById("breadcrumb-name").textContent = "";
+  document.getElementById("unsaved-indicator").hidden = true;
+  updateLineNumbers();
+  renderTree();
+  renderView();
+}
+
+async function resetActiveView() {
+  if (activeView === "3d") sceneShapes = ["cube", "sphere", "pyramid"];
+  if (activeView === "draw") {
+    state.drawing = null;
+    persist();
+  }
+  if (activeView === "diagram" || activeView === "math") {
+    renderView();
+    return;
+  }
+  if (activeView === "code" && state.activeFile) {
+    if (!document.getElementById("unsaved-indicator").hidden && !await askConfirm(t("closeUnsaved"))) return;
+    const name = state.activeFile;
+    if (nativeApp) {
+      window.snowfall.readFile(name).then((contents) => {
+        state.files[name] = contents;
+        state.activeFile = undefined;
+        openFile(name);
+      }).catch((error) => notify(`${t("fileReadError")} ${error.message}`));
+    } else {
+      state.activeFile = undefined;
+      openFile(name);
+    }
+    return;
+  }
+  renderView();
+}
+
 function renderView() {
   const editorPane = document.getElementById("editor-pane");
-  const previewPane = document.getElementById("preview-pane");
-  previewPane.querySelector(".mode-panel")?.remove();
+  const workbench = document.getElementById("workbench");
+  workbench.querySelector(".mode-panel")?.remove();
   document.querySelectorAll(".view-tab").forEach((tab) => {
     const selected = tab.dataset.view === activeView;
     tab.classList.toggle("active", selected);
@@ -409,22 +651,20 @@ function renderView() {
   });
   if (activeView === "code") {
     editorPane.hidden = false;
-    previewPane.hidden = false;
-    editorPane.style.width = "";
-    document.getElementById("canvas-content").hidden = false;
+    editorPane.style.display = "flex";
+    editorPane.classList.toggle("empty", !state.activeFile);
+    editorPane.querySelector(".code-area").dataset.emptyMessage = state.activeFile ? "" : t("emptyEditor");
     return;
   }
   editorPane.hidden = true;
-  previewPane.hidden = false;
-  document.getElementById("canvas-content").hidden = true;
-  previewPane.style.display = "flex";
+  editorPane.style.display = "none";
   const panel = document.createElement("section");
   panel.className = "mode-panel";
   if (activeView === "3d") render3d(panel);
   if (activeView === "draw") renderDrawing(panel);
   if (activeView === "diagram") renderDiagram(panel);
   if (activeView === "math") renderMath(panel);
-  previewPane.append(panel);
+  workbench.append(panel);
 }
 
 function addModeHeading(panel, title, description) {
@@ -559,9 +799,9 @@ function renderDiagram(panel) {
   line.className = "diagram-line";
   board.append(line);
   [["node-a", "Вход", "Начало"], ["node-b", "Идея", "Процесс"], ["node-c", "Результат", "Выход"]].forEach((data) => board.append(makeNode(...data)));
-  toolbar.append(makeButton(t("addNode"), () => {
-    const name = window.prompt(t("nodeName"), t("untitled"));
-    if (name) board.append(makeNode("node-extra", name, "Блок"));
+  toolbar.append(makeButton(t("addNode"), async () => {
+    const name = await askText(t("nodeName"), t("untitled"), t("addNode"));
+    if (name) board.append(makeNode("node-extra", name, language === "ru" ? "Блок" : "Block"));
   }));
   panel.append(toolbar, board);
 }
@@ -572,8 +812,8 @@ function makeNode(position, title, subtitle) {
   node.innerHTML = `<span></span><small></small>`;
   node.querySelector("span").textContent = title;
   node.querySelector("small").textContent = subtitle;
-  node.addEventListener("click", () => {
-    const name = window.prompt(t("nodeName"), node.querySelector("span").textContent);
+  node.addEventListener("click", async () => {
+    const name = await askText(t("nodeName"), node.querySelector("span").textContent, t("saveAction"));
     if (name) node.querySelector("span").textContent = name;
   });
   return node;
@@ -745,47 +985,42 @@ document.getElementById("save-file").addEventListener("click", saveFile);
 document.getElementById("run-file").addEventListener("click", runJavaScript);
 document.getElementById("compile-file").addEventListener("click", compileJavaScript);
 document.querySelectorAll("[data-window-action]").forEach((button) => {
-  button.addEventListener("click", () => window.snowfall?.controlWindow(button.dataset.windowAction));
+  button.addEventListener("click", () => {
+    if (window.snowfall) window.snowfall.controlWindow(button.dataset.windowAction);
+    else notify(language === "ru" ? "Управление окном доступно в приложении Electron." : "Window controls are available in the Electron app.");
+  });
 });
-document.getElementById("close-tab").addEventListener("click", () => notify(t("noFile")));
-document.getElementById("clear-output").addEventListener("click", () => document.getElementById("terminal-output").replaceChildren());
-document.getElementById("language-toggle").addEventListener("click", () => {
-  language = language === "ru" ? "en" : "ru";
-  state.language = language;
-  persist();
-  applyLanguage();
-});
+document.getElementById("language-toggle").addEventListener("click", toggleLanguage);
 document.querySelectorAll(".view-tab").forEach((tab) => tab.addEventListener("click", () => {
   activeView = tab.dataset.view;
   renderView();
 }));
-document.getElementById("reset-workspace").addEventListener("click", () => {
-  if (activeView === "3d") {
-    sceneShapes = ["cube", "sphere", "pyramid"];
-    renderView();
-  } else if (activeView === "draw") {
-    state.drawing = null;
-    persist();
-    renderView();
-  } else {
-    activeView = "code";
-    renderView();
-  }
+document.querySelectorAll(".activity-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".activity-button").forEach((item) => item.classList.toggle("active", item === button));
+    const panel = button.dataset.panel;
+    if (panel === "explorer") document.getElementById("sidebar").hidden = !document.getElementById("sidebar").hidden;
+    else if (panel === "search") openSearch();
+    else if (panel === "extensions") showExtensions();
+    else if (button.classList.contains("settings-button")) showSettings();
+  });
 });
 document.getElementById("import-file").addEventListener("change", (event) => {
   importFile(event.target.files[0]);
   event.target.value = "";
 });
+document.getElementById("more-actions").addEventListener("click", showQuickActions);
+document.getElementById("close-tab").addEventListener("click", closeActiveFile);
 document.querySelectorAll(".menu-bar [data-menu]").forEach((button) => {
   button.addEventListener("click", () => {
     const actions = {
-      file: () => { const choice = window.prompt(`${t("menuFile")}: 1 — ${t("createFile")}, 2 — ${t("menuImport")}, 3 — ${t("openProject")}`, "1"); if (choice === "1") newFile(); else if (choice === "2") document.getElementById("import-file").click(); else if (choice === "3") openProject(); },
+      file: showFileMenu,
       edit: () => document.getElementById("code-editor").focus(),
       selection: () => document.getElementById("code-editor").select(),
       view: () => { activeView = "code"; renderView(); },
-      go: () => { const query = window.prompt(t("searchPrompt")); if (query) { const found = Object.keys(state.files).find((name) => name.includes(query)); if (found) openFile(found); else notify(t("noFile")); } },
+      go: openSearch,
       run: runJavaScript,
-      terminal: () => document.getElementById("terminal-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }),
+      terminal: showOutput,
       help: () => notify("Comrade Snowfall · Creative IDE · 0.1.0")
     };
     actions[button.dataset.menu]?.();

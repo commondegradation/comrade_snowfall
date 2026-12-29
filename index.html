@@ -12,10 +12,9 @@
   <body>
     <div class="app-shell">
       <header class="titlebar">
-        <a class="brand" href="#" aria-label="Comrade Snowfall">
+        <div class="brand" role="img" aria-label="Comrade Snowfall">
           <img src="./logo.svg" alt="" class="brand-logo">
-          <span>comrade <strong>snowfall</strong></span>
-        </a>
+        </div>
         <nav class="menu-bar" aria-label="Main menu">
           <button data-menu="file" data-i18n="menuFile">Файл</button>
           <button data-menu="edit" data-i18n="menuEdit">Правка</button>
@@ -118,7 +117,7 @@
             </div>
           </div>
 
-          <section class="workbench">
+          <section class="workbench" id="workbench">
             <div class="editor-pane" id="editor-pane">
               <div class="pane-header">
                 <div class="pane-title"><span class="js-badge small">JS</span><span id="pane-file-name">main.js</span></div>
@@ -134,44 +133,6 @@
               </div>
             </div>
 
-            <div class="preview-pane" id="preview-pane">
-              <div class="pane-header preview-header">
-                <div class="pane-title"><span class="preview-dot"></span><span data-i18n="canvas">Холст</span></div>
-                <div class="preview-tools">
-                  <span class="preview-status"><span class="live-dot"></span><span data-i18n="ready">Готово</span></span>
-                  <button id="reset-workspace" class="icon-button" aria-label="Reset workspace" title="Reset workspace">↺</button>
-                </div>
-              </div>
-              <div class="canvas-content" id="canvas-content">
-                <div class="canvas-caption"><span data-i18n="welcome">Добро пожаловать в лабораторию</span><span class="caption-line"></span><span>01 — 05</span></div>
-                <div class="canvas-stage" id="canvas-stage">
-                  <div class="artifact-card">
-                    <div class="artifact-meta"><span class="artifact-marker"></span><span data-i18n="sample">ПЕРВЫЙ ЭСКИЗ</span><span class="artifact-version">01</span></div>
-                    <div class="artifact-art">
-                      <div class="orbit orbit-one"></div>
-                      <div class="orbit orbit-two"></div>
-                      <div class="snowflake">
-                        <span class="flake-core"></span><span class="flake-ray ray-a"></span><span class="flake-ray ray-b"></span>
-                        <span class="flake-ray ray-c"></span><span class="flake-ray ray-d"></span><span class="flake-ray ray-e"></span><span class="flake-ray ray-f"></span>
-                      </div>
-                      <span class="art-point point-one"></span><span class="art-point point-two"></span><span class="art-point point-three"></span>
-                      <span class="art-coord coord-left">x — 128</span><span class="art-coord coord-right">y — 096</span>
-                    </div>
-                    <div class="artifact-bottom"><div><strong data-i18n="artifactName">Снежинка № 01</strong><span data-i18n="artifactDescription">Векторная форма · 6 осей</span></div><span class="artifact-arrow">↗</span></div>
-                  </div>
-                  <div class="floating-note"><span class="note-spark">✳</span><span data-i18n="floatingNote">Маленькая идея.<br>Большое пространство.</span></div>
-                </div>
-                <div class="canvas-footer"><span>COMRADE SNOWFALL <span class="footer-divider">/</span> CREATIVE LAB</span><span>54°43′ N — 20°30′ E</span></div>
-              </div>
-            </div>
-          </section>
-
-          <section class="terminal-panel" id="terminal-panel">
-            <div class="terminal-heading">
-              <div class="terminal-tabs"><span class="terminal-tab active" data-i18n="terminal">Терминал</span><span class="terminal-tab" data-i18n="problems">Проблемы</span><span class="terminal-tab" data-i18n="output">Вывод</span></div>
-              <button id="clear-output" class="icon-button" aria-label="Clear output" title="Clear output">⌫</button>
-            </div>
-            <div class="terminal-content" id="terminal-output"><span class="terminal-prompt">❯</span><span data-i18n="terminalReady"> Среда готова. Запустите JavaScript-файл, чтобы увидеть вывод.</span></div>
           </section>
 
           <footer class="statusbar">
@@ -182,6 +143,12 @@
       </div>
     </div>
     <input id="import-file" type="file" hidden>
+    <dialog id="action-dialog" class="action-dialog">
+      <form method="dialog">
+        <button class="dialog-close" aria-label="Close dialog">×</button>
+      </form>
+      <div id="action-dialog-content"></div>
+    </dialog>
     <script src="./app.js"></script>
   </body>
 </html>
