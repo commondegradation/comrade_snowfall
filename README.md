@@ -27,11 +27,14 @@ On first launch, Snowfall creates a starter project in `Documents/ComradeSnowfal
 
 - Russian and English UI.
 - File explorer with native project-folder access, create/open/import, and filesystem saves.
-- JavaScript syntax checks and JSON validation; `.mjs` modules can be checked but only `.js` scripts run in the sandboxed renderer frame.
+- CodeMirror editor with syntax highlighting, line numbers, code completion, bracket matching, undo/redo, and JavaScript, TypeScript, Python, C/C++, JSON, HTML, CSS, and Markdown modes.
+- JavaScript/JSON syntax checks, TypeScript type checks, Python syntax checks, and C/C++ compiler checks. JavaScript, TypeScript, Python, C, and C++ source files can run from the project.
+- Integrated project terminal with command history, output streaming, stop controls, and project-bounded `cd` navigation.
+- Node.js debugger with source breakpoints, continue/step controls, paused-line navigation, and local-variable inspection.
 - WebGL 3D modeling with GLB import/export; models are saved in `models/`.
 - Vector drawing export to individual SVG files in `drawings/`.
 - Freehand sketch canvas and editable diagrams saved as JSON in `diagrams/`.
 - Expression calculator with arithmetic, powers, constants, and common functions.
-- Electron runtime with context isolation and a restricted preload bridge; no bundler is required.
+- Electron runtime with context isolation and a restricted preload bridge; esbuild creates the renderer bundle locally as part of `npm start`.
 
-This is an early desktop IDE focused on JavaScript and JSON, not a drop-in replacement for VS Code: other programming languages do not have compilers or debuggers yet. JavaScript runs in an isolated browser frame and cannot use Node.js modules or a project terminal. Interface preferences, drawings, and the current diagram are kept in the application's browser profile; export files are saved in the project folder. The optional Google Fonts stylesheet requires an internet connection; system font fallbacks are included.
+TypeScript execution uses the bundled TypeScript runtime. Python execution requires Python on `PATH`; C and C++ need `gcc`/`g++` or `clang`/`clang++`. The integrated terminal runs one shell command at a time (interactive TTY applications are not supported yet). The debugger currently supports Node.js JavaScript and `.mjs` files; browser debugging and debugger support for Python/C/C++ are not included. Native project code runs with the current user's operating-system permissions, so run only code and terminal commands you trust. Interface preferences, drawings, and the current diagram are kept in the application's browser profile; export files are saved in the project folder. The optional Google Fonts stylesheet requires an internet connection; system font fallbacks are included.

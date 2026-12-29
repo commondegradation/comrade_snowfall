@@ -5,19 +5,40 @@
   "main": "electron/main.cjs",
   "author": "commonDegradation",
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "prestart": "npm run build",
     "start": "electron .",
+    "predev": "npm run build",
     "dev": "electron .",
-    "check": "node --check app.js && node --check math.mjs && node --check validation.mjs && node --check electron/main.cjs && node --check electron/preload.cjs",
+    "check": "node --check app.js && node --check editor.mjs && node --check math.mjs && node --check validation.mjs && node --check scripts/build.mjs && node --check electron/main.cjs && node --check electron/preload.cjs",
     "test": "node --test"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2"
   },
   "allowScripts": {
     "electron@45.8.2": true
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
     "acorn": "^8.19.2",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "ws": "^8.23.4"
   }
 }

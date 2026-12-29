@@ -98,6 +98,7 @@
                 <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
                 <span data-i18n="compile">Проверить</span>
               </button>
+              <button id="debug-file" class="tool-button debug-button" title="Start debugging" aria-label="Start debugging">◉</button>
               <button id="save-file" class="tool-button" title="Save">
                 <svg viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></svg>
               </button>
@@ -133,8 +134,7 @@
                 <span class="pane-language" id="language-label">JavaScript</span>
               </div>
               <div class="code-area">
-                <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
-                <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor"></textarea>
+                <div id="code-editor" aria-label="Code editor"></div>
               </div>
               <div class="editor-footer">
                 <span><span class="live-dot"></span><span data-i18n="autosaved">Сохранено локально</span></span>
@@ -142,6 +142,32 @@
               </div>
             </div>
 
+          </section>
+
+          <section class="terminal-panel integrated-terminal" id="terminal-panel" hidden aria-label="Terminal">
+            <div class="terminal-heading">
+              <div class="terminal-tabs">
+                <button class="terminal-tab active" data-terminal-tab="terminal">Terminal</button>
+                <button class="terminal-tab" data-terminal-tab="output">Output</button>
+                <button class="terminal-tab" data-terminal-tab="problems">Problems</button>
+              </div>
+              <div class="terminal-actions">
+                <div id="debug-controls" class="debug-controls" hidden>
+                  <button class="terminal-icon" data-debug-action="continue" title="Continue" aria-label="Continue">▶</button>
+                  <button class="terminal-icon" data-debug-action="stepOver" title="Step over" aria-label="Step over">↷</button>
+                  <button class="terminal-icon" data-debug-action="stepInto" title="Step into" aria-label="Step into">↓</button>
+                  <button class="terminal-icon" data-debug-action="stepOut" title="Step out" aria-label="Step out">↥</button>
+                </div>
+                <button id="terminal-clear" class="terminal-icon" title="Clear terminal" aria-label="Clear terminal">⌫</button>
+                <button id="terminal-stop" class="terminal-icon" title="Stop process" aria-label="Stop process">■</button>
+                <button id="terminal-close" class="terminal-icon" title="Close terminal" aria-label="Close terminal">×</button>
+              </div>
+            </div>
+            <div id="terminal-output" class="terminal-content" role="log" aria-live="polite"></div>
+            <form id="terminal-form" class="terminal-input-row">
+              <span class="terminal-prompt">$</span>
+              <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" aria-label="Terminal command">
+            </form>
           </section>
 
           <footer class="statusbar">
@@ -159,6 +185,6 @@
       </form>
       <div id="action-dialog-content"></div>
     </dialog>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./dist/app.js"></script>
   </body>
 </html>

@@ -4,6 +4,7 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { evaluateExpression } from "./math.mjs";
 import { validateSource } from "./validation.mjs";
+import { createCodeEditor } from "./editor.mjs";
 
 const STORAGE_KEY = "comrade-snowfall.workspace.v1";
 const starterFiles = {
@@ -59,10 +60,18 @@ const translations = {
     subheading: "Код, геометрия и свободное творчество — в одном пространстве.", viewCode: "Код", view3d: "3D", viewDraw: "Рисунок", viewDiagram: "Схема", viewMath: "Математика",
     autosaved: "Сохранено локально", canvas: "Холст", ready: "Готово", welcome: "Добро пожаловать в лабораторию", sample: "ПЕРВЫЙ ЭСКИЗ",
     artifactName: "Снежинка № 01", artifactDescription: "Векторная форма · 6 осей", floatingNote: "Маленькая идея.<br>Большое пространство.",
-    terminal: "Терминал", problems: "Проблемы", output: "Вывод", terminalReady: " Среда готова. Запустите JavaScript-файл, чтобы увидеть вывод.", statusReady: "Готово",
+    terminalReady: " Среда готова. Запустите JavaScript-файл, чтобы увидеть вывод.", statusReady: "Готово",
     newFilePrompt: "Имя нового файла:", newFolderPrompt: "Имя новой папки:", fileExists: "Файл с таким именем уже есть.", fileCreated: "Файл создан.", folderCreated: "Папка создана.",
-    compileOk: "✓ JavaScript проверен: синтаксических ошибок нет.", jsonCheckOk: "✓ JSON проверен: ошибок нет.",
-    compileError: "Ошибка проверки:", running: "▶ Запуск JavaScript…", stopped: "Выполнение остановлено по тайм-ауту.",
+    compileOk: "✓ Проверка и компиляция завершены.", jsonCheckOk: "✓ JSON проверен: ошибок нет.",
+    compileError: "Ошибка проверки:", running: "▶ Выполнение запущено", stopped: "Выполнение остановлено.",
+    runtimeUnavailable: "Запуск файлов доступен в настольном приложении.",
+    terminalCommand: "Введите команду и нажмите Enter",
+    terminalTab: "Терминал", outputTab: "Вывод", problemsTab: "Проблемы",
+    terminalClear: "Очистить терминал", terminalStop: "Остановить процесс", terminalClose: "Закрыть терминал",
+    processExit: "Процесс завершился с кодом", processStopped: "Процесс остановлен.",
+    debugStart: "Начать отладку", debugContinue: "Продолжить", debugStepOver: "Шаг через", debugStepInto: "Шаг внутрь",
+    debugStepOut: "Шаг наружу", debugPaused: "Пауза", debugStarted: "Отладчик подключён.", debugUnsupported: "Отладчик пока поддерживает JavaScript (.js, .mjs).",
+    breakpoint: "Точка останова", variables: "Переменные",
     saved: "Файл сохранён.", noFile: "Откройте файл, чтобы продолжить.", createFile: "Новый файл", createFolder: "Новая папка", deleteFile: "Удалить файл",
     shapeCube: "Куб", shapeSphere: "Сфера", shapePyramid: "Пирамида", shapeCount: "Примитивов:", addShape: "Добавить примитив",
     drawHint: "Рисуйте свободно — эскиз сохраняется в этом браузере.", clearDrawing: "Очистить холст",
@@ -109,10 +118,18 @@ const translations = {
     subheading: "Code, geometry, and creative freedom — in one workspace.", viewCode: "Code", view3d: "3D", viewDraw: "Drawing", viewDiagram: "Diagram", viewMath: "Math",
     autosaved: "Saved locally", canvas: "Canvas", ready: "Ready", welcome: "Welcome to the creative lab", sample: "FIRST SKETCH",
     artifactName: "Snowflake No. 01", artifactDescription: "Vector form · 6 axes", floatingNote: "A small idea.<br>A world of space.",
-    terminal: "Terminal", problems: "Problems", output: "Output", terminalReady: " Environment ready. Run a JavaScript file to see its output.", statusReady: "Ready",
+    terminalReady: " Environment ready. Run a JavaScript file to see its output.", statusReady: "Ready",
     newFilePrompt: "Name the new file:", newFolderPrompt: "Name the new folder:", fileExists: "A file with that name already exists.", fileCreated: "File created.", folderCreated: "Folder created.",
-    compileOk: "✓ JavaScript checked: no syntax errors.", jsonCheckOk: "✓ JSON checked: no errors.",
-    compileError: "Check failed:", running: "▶ Running JavaScript…", stopped: "Execution stopped after timeout.",
+    compileOk: "✓ Check and compilation completed.", jsonCheckOk: "✓ JSON checked: no errors.",
+    compileError: "Check failed:", running: "▶ Process started", stopped: "Execution stopped.",
+    runtimeUnavailable: "Running project files is available in the desktop app.",
+    terminalCommand: "Type a command and press Enter",
+    terminalTab: "Terminal", outputTab: "Output", problemsTab: "Problems",
+    terminalClear: "Clear terminal", terminalStop: "Stop process", terminalClose: "Close terminal",
+    processExit: "Process exited with code", processStopped: "Process stopped.",
+    debugStart: "Start debugging", debugContinue: "Continue", debugStepOver: "Step over", debugStepInto: "Step into",
+    debugStepOut: "Step out", debugPaused: "Paused", debugStarted: "Debugger attached.", debugUnsupported: "The debugger currently supports JavaScript (.js, .mjs).",
+    breakpoint: "Breakpoint", variables: "Variables",
     saved: "File saved.", noFile: "Open a file to continue.", createFile: "New file", createFolder: "New folder", deleteFile: "Delete file",
     shapeCube: "Cube", shapeSphere: "Sphere", shapePyramid: "Pyramid", shapeCount: "Primitives:", addShape: "Add primitive",
     drawHint: "Draw freely — your sketch is saved in this browser.", clearDrawing: "Clear canvas",
@@ -156,8 +173,26 @@ let modelRoot;
 let activeAsset;
 let allowWindowClose = false;
 let windowClosePending = false;
+let activeProcessId;
+let debugProcessId;
+const processIds = new Set();
+const completedProcessIds = new Set();
+
+function trackProcess(id) {
+  if (completedProcessIds.delete(id)) return false;
+  processIds.add(id);
+  return true;
+}
+
+const terminalHistory = [];
+let terminalHistoryIndex = 0;
 const gltfLoader = new GLTFLoader();
 const gltfExporter = new GLTFExporter();
+const codeEditor = createCodeEditor(document.getElementById("code-editor"), {
+  onChange: () => document.getElementById("code-editor").dispatchEvent(new Event("input", { bubbles: true })),
+  onBreakpointChange: toggleBreakpoint
+});
+const editor = codeEditor.host;
 drawingStrokes = state.drawingStrokes;
 
 function loadState() {
@@ -169,16 +204,17 @@ function loadState() {
       language: saved.language || "ru",
       drawing: saved.drawing || null,
       drawingStrokes: Array.isArray(saved.drawingStrokes) ? saved.drawingStrokes : [],
-      diagramNodes: Array.isArray(saved.diagramNodes) ? saved.diagramNodes : []
+      diagramNodes: Array.isArray(saved.diagramNodes) ? saved.diagramNodes : [],
+      breakpoints: saved.breakpoints && typeof saved.breakpoints === "object" ? saved.breakpoints : {}
     };
   } catch (error) {
     console.error("Could not read the saved workspace:", error);
-    return { files: { ...starterFiles }, folders: [], language: "ru", drawing: null, drawingStrokes: [], diagramNodes: [] };
+    return { files: { ...starterFiles }, folders: [], language: "ru", drawing: null, drawingStrokes: [], diagramNodes: [], breakpoints: {} };
   }
 }
 
 function persist() {
-  const savedState = { language, drawing: state.drawing, drawingStrokes, diagramNodes: state.diagramNodes };
+  const savedState = { language, drawing: state.drawing, drawingStrokes, diagramNodes: state.diagramNodes, breakpoints: state.breakpoints };
   if (!nativeApp) Object.assign(savedState, { files: state.files, folders: state.folders });
   localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
 }
@@ -218,6 +254,21 @@ function applyLanguage() {
     button.title = t(key);
     if (button.dataset.panel) button.setAttribute("aria-label", t(key));
     else button.setAttribute("aria-label", t("panelSettings"));
+  });
+  document.querySelectorAll("[data-terminal-tab]").forEach((button) => {
+    const key = ({ terminal: "terminalTab", output: "outputTab", problems: "problemsTab" })[button.dataset.terminalTab];
+    button.textContent = t(key);
+  });
+  document.getElementById("terminal-input").placeholder = t("terminalCommand");
+  document.getElementById("terminal-clear").title = t("terminalClear");
+  document.getElementById("terminal-stop").title = t("terminalStop");
+  document.getElementById("terminal-close").title = t("terminalClose");
+  document.getElementById("debug-file").title = t("debugStart");
+  document.getElementById("debug-file").setAttribute("aria-label", t("debugStart"));
+  document.querySelectorAll("[data-debug-action]").forEach((button) => {
+    const key = ({ continue: "debugContinue", stepOver: "debugStepOver", stepInto: "debugStepInto", stepOut: "debugStepOut" })[button.dataset.debugAction];
+    button.title = t(key);
+    button.setAttribute("aria-label", t(key));
   });
   renderTree();
   renderView();
@@ -409,7 +460,9 @@ async function openFile(name) {
   activeView = "code";
   const filename = name.split("/").at(-1);
   const editor = document.getElementById("code-editor");
+  editor.setLanguage(name);
   editor.value = state.files[name];
+  editor.setBreakpoints(state.breakpoints[name] || []);
   editor.dataset.loadedFile = name;
   document.getElementById("active-tab-name").textContent = filename;
   document.getElementById("pane-file-name").textContent = filename;
@@ -441,7 +494,12 @@ function setActiveTab(name) {
 }
 
 function languageName(extension) {
-  return ({ js: "JavaScript", mjs: "JavaScript", ts: "TypeScript", svg: "SVG", json: "JSON", md: "Markdown", html: "HTML", css: "CSS" })[extension] || "Plain Text";
+  return ({
+    c: "C", cc: "C++", cpp: "C++", css: "CSS", h: "C", hpp: "C++",
+    html: "HTML", htm: "HTML", js: "JavaScript", jsx: "JavaScript (JSX)",
+    json: "JSON", md: "Markdown", markdown: "Markdown", mjs: "JavaScript",
+    py: "Python", ts: "TypeScript", tsx: "TypeScript (JSX)", svg: "SVG"
+  })[extension] || "Plain Text";
 }
 
 function parseDiagram(contents) {
@@ -456,8 +514,22 @@ function parseDiagram(contents) {
 }
 
 function updateLineNumbers() {
-  const count = document.getElementById("code-editor").value.split("\n").length;
-  document.getElementById("line-numbers").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+  const lineNumbers = document.getElementById("line-numbers");
+  if (!lineNumbers) return;
+  const count = editor.value.split("\n").length;
+  lineNumbers.textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+}
+
+function toggleBreakpoint(lineNumber) {
+  const file = activeFile();
+  if (!file) return;
+  const lines = new Set(state.breakpoints[file] || []);
+  if (lines.has(lineNumber)) lines.delete(lineNumber);
+  else lines.add(lineNumber);
+  state.breakpoints[file] = [...lines].sort((a, b) => a - b);
+  editor.setBreakpoints(state.breakpoints[file]);
+  persist();
+  if (nativeApp && debugProcessId) window.snowfall.toggleBreakpoint(lineNumber).catch((error) => appendTerminalText(`${error.message}\n`, "error"));
 }
 
 async function saveFile() {
@@ -513,15 +585,12 @@ async function compileJavaScript() {
   const name = activeFile();
   if (!name) return notify(t("emptyEditor"), "warning");
   const extension = extensionOf(name);
-  if (!["js", "mjs", "json"].includes(extension)) {
-    appendOutput(t("unsupportedRun"), "warning");
-    return;
-  }
   try {
     await saveActiveWithoutNotification();
-    if (nativeApp) await window.snowfall.compileFile(name);
-    else validateSource(name, document.getElementById("code-editor").value);
-    appendOutput(extension === "json" ? t("jsonCheckOk") : t("compileOk"), "success");
+    const result = nativeApp
+      ? await window.snowfall.compileFile(name)
+      : { output: `${validateSource(name, editor.value)} check passed.` };
+    appendOutput(result.output || (extension === "json" ? t("jsonCheckOk") : t("compileOk")), "success");
   } catch (error) {
     appendOutput(`${t("compileError")} ${error.message}`, "error");
   }
@@ -538,14 +607,35 @@ async function saveActiveWithoutNotification() {
 async function runJavaScript() {
   const name = activeFile();
   if (!name) return notify(t("emptyEditor"), "warning");
-  if (extensionOf(name) !== "js") {
-    appendOutput(t("unsupportedRun"), "warning");
-    return;
-  }
   try {
     await saveActiveWithoutNotification();
   } catch (error) {
     appendOutput(`${t("fileSaveError")} ${error.message}`, "error");
+    return;
+  }
+  if (nativeApp) {
+    const extension = extensionOf(name);
+    if (!["js", "mjs", "ts", "tsx", "py", "c", "cc", "cpp", "cxx"].includes(extension)) {
+      appendOutput(t("unsupportedRun"), "warning");
+      return;
+    }
+    openTerminal();
+    appendTerminalText(`$ ${t("runAction")}: ${name}\n`, "command");
+    try {
+      const { id, output = "" } = await window.snowfall.runFile(name);
+      if (output) appendTerminalText(`${output}\n`);
+      if (trackProcess(id)) {
+        activeProcessId = id;
+        appendOutput(t("running"));
+      }
+    } catch (error) {
+      appendTerminalText(`${error.message}\n`, "error");
+      appendOutput(`${t("compileError")} ${error.message}`, "error");
+    }
+    return;
+  }
+  if (extensionOf(name) !== "js") {
+    appendOutput(t("runtimeUnavailable"), "warning");
     return;
   }
   try {
@@ -737,8 +827,8 @@ function showEditMenu() {
     }
   };
   showDialog(t("menuEdit"), t("actionsTitle"), [
-    { label: t("undoAction"), run: () => { editor.focus(); document.execCommand("undo"); } },
-    { label: t("redoAction"), run: () => { editor.focus(); document.execCommand("redo"); } },
+    { label: t("undoAction"), run: () => { editor.focus(); editor.undo(); } },
+    { label: t("redoAction"), run: () => { editor.focus(); editor.redo(); } },
     { label: t("cutAction"), run: () => replaceSelection("", editor.value.slice(editor.selectionStart, editor.selectionEnd)) },
     { label: t("copyAction"), run: async () => {
       try {
@@ -821,6 +911,131 @@ function showOutput() {
     label: language === "ru" ? "Очистить" : "Clear",
     run: () => { outputHistory = []; notify(t("noOutput")); }
   }]);
+}
+
+function openTerminal() {
+  const panel = document.getElementById("terminal-panel");
+  panel.hidden = false;
+  setTerminalTab("terminal");
+  document.getElementById("terminal-input").focus();
+}
+
+function appendTerminalText(text, kind = "") {
+  const output = document.getElementById("terminal-output");
+  const item = document.createElement("div");
+  item.className = "terminal-stream";
+  if (kind) item.dataset.kind = kind;
+  item.textContent = text;
+  output.append(item);
+  while (output.childElementCount > 500) output.firstElementChild.remove();
+  output.scrollTop = output.scrollHeight;
+}
+
+function setTerminalTab(tabName) {
+  document.querySelectorAll("[data-terminal-tab]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.terminalTab === tabName);
+  });
+  const input = document.getElementById("terminal-form");
+  const output = document.getElementById("terminal-output");
+  input.hidden = tabName !== "terminal";
+  output.replaceChildren();
+  if (tabName === "terminal") return;
+  const entries = tabName === "problems"
+    ? outputHistory.filter(({ kind }) => kind === "error" || kind === "warning")
+    : outputHistory;
+  if (!entries.length) {
+    appendTerminalText(t("noOutput"));
+    return;
+  }
+  entries.forEach(({ text, kind }) => appendTerminalText(text, kind));
+}
+
+function onProcessEvent(message) {
+  if (message.stream === "exit") {
+    if (!processIds.delete(message.id)) completedProcessIds.add(message.id);
+    if (activeProcessId === message.id) activeProcessId = undefined;
+    if (debugProcessId === message.id) {
+      debugProcessId = undefined;
+      document.getElementById("debug-controls").hidden = true;
+    }
+    if (message.code !== 0) appendTerminalText(`${t("processExit")} ${message.code ?? message.signal}\n`, "error");
+    return;
+  }
+  appendTerminalText(message.data || "", message.stream === "stderr" || message.stream === "error" ? "stderr" : "");
+}
+
+function onDebugEvent(message) {
+  if (message.type === "paused") {
+    document.getElementById("debug-controls").hidden = false;
+    editor.revealLine(message.line);
+    appendTerminalText(`${t("debugPaused")}: ${message.file}:${message.line} · ${message.functionName}\n`, "warning");
+    if (message.variables.length) {
+      appendTerminalText(`${t("variables")}:\n${message.variables.map((item) => `  ${item.name} = ${item.value}`).join("\n")}\n`);
+    }
+  } else if (message.type === "started") {
+    document.getElementById("debug-controls").hidden = false;
+    appendTerminalText(`${t("debugStarted")}\n`, "success");
+  } else if (message.type === "terminated" || message.type === "disconnected") {
+    document.getElementById("debug-controls").hidden = true;
+    if (message.type === "terminated") appendTerminalText(`${t("processExit")} ${message.code ?? message.signal}\n`);
+  } else if (message.type === "error") {
+    appendTerminalText(`${message.message}\n`, "error");
+  }
+}
+
+async function submitTerminalCommand(command) {
+  if (!command.trim()) return;
+  terminalHistory.push(command);
+  terminalHistoryIndex = terminalHistory.length;
+  appendTerminalText(`$ ${command}\n`, "command");
+  const input = document.getElementById("terminal-input");
+  input.value = "";
+  try {
+    if (!nativeApp) throw new Error(t("runtimeUnavailable"));
+    const result = await window.snowfall.runTerminal(command);
+    if (result.output) appendTerminalText(result.output);
+    if (result.cwd) {
+      document.querySelector(".terminal-prompt").title = result.cwd;
+    }
+    if (result.id) {
+      if (trackProcess(result.id)) activeProcessId = result.id;
+    }
+  } catch (error) {
+    appendTerminalText(`${error.message}\n`, "error");
+  }
+}
+
+function stopProcesses() {
+  if (!nativeApp) return;
+  for (const id of processIds) window.snowfall.stopProcess(id);
+}
+
+async function startDebugging() {
+  if (!nativeApp) return notify(t("runtimeUnavailable"), "warning");
+  const file = activeFile();
+  if (!file) return notify(t("emptyEditor"), "warning");
+  if (!["js", "mjs"].includes(extensionOf(file))) return notify(t("debugUnsupported"), "warning");
+  try {
+    await saveActiveWithoutNotification();
+    openTerminal();
+    appendTerminalText(`$ ${t("debugStart")}: ${file}\n`, "command");
+    const { id } = await window.snowfall.startDebugger(file, state.breakpoints[file] || []);
+    if (trackProcess(id)) {
+      debugProcessId = id;
+      activeProcessId = id;
+    }
+  } catch (error) {
+    appendTerminalText(`${error.message}\n`, "error");
+    notify(error.message, "error");
+  }
+}
+
+async function runDebuggerAction(action) {
+  try {
+    await window.snowfall.debugCommand(action);
+  } catch (error) {
+    appendTerminalText(`${error.message}\n`, "error");
+  }
 }
 
 function showQuickActions() {
@@ -1409,79 +1624,32 @@ function importFile(file) {
   reader.readAsText(file);
 }
 
-document.getElementById("code-editor").addEventListener("input", (event) => {
+document.getElementById("code-editor").addEventListener("input", () => {
   document.getElementById("unsaved-indicator").hidden = false;
-  updateLineNumbers();
-  const textBeforeCursor = event.target.value.slice(0, event.target.selectionStart);
+  const textBeforeCursor = editor.value.slice(0, editor.selectionStart);
   const line = textBeforeCursor.split("\n");
   document.getElementById("cursor-position").textContent = language === "ru" ? `Строка ${line.length}, столбец ${line.at(-1).length + 1}` : `Ln ${line.length}, Col ${line.at(-1).length + 1}`;
 });
 document.getElementById("code-editor").addEventListener("keydown", (event) => {
-  const editor = event.currentTarget;
-  const start = editor.selectionStart;
-  const end = editor.selectionEnd;
-  const update = () => editor.dispatchEvent(new Event("input", { bubbles: true }));
-  if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    event.preventDefault();
-    if (event.shiftKey) {
-      const lineStart = editor.value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-      const indentLength = editor.value.startsWith("  ", lineStart) ? 2 : editor.value.startsWith("\t", lineStart) ? 1 : 0;
-      if (indentLength) {
-        editor.setRangeText("", lineStart, lineStart + indentLength, "end");
-        const offset = Math.min(indentLength, Math.max(0, start - lineStart));
-        editor.setSelectionRange(Math.max(lineStart, start - offset), Math.max(lineStart, end - offset));
-      }
-    } else editor.setRangeText("  ", start, end, "end");
-    update();
-    return;
-  }
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  const pairs = { "(": ")", "[": "]", "{": "}", "\"": "\"", "'": "'", "`": "`" };
-  if (pairs[event.key] && start === end) {
-    event.preventDefault();
-    editor.setRangeText(event.key + pairs[event.key], start, end, "end");
-    editor.setSelectionRange(start + 1, start + 1);
-    update();
-    return;
-  }
-  if ([")", "]", "}", "\"", "'", "`"].includes(event.key) && editor.value[start] === event.key && start === end) {
-    event.preventDefault();
-    editor.setSelectionRange(start + 1, start + 1);
-    return;
-  }
-  if (event.key === "Backspace" && start === end && start > 0) {
-    const pair = { "(": ")", "[": "]", "{": "}", "\"": "\"", "'": "'", "`": "`" };
-    if (pair[editor.value[start - 1]] === editor.value[start]) {
-      event.preventDefault();
-      editor.setRangeText("", start - 1, start + 1, "end");
-      update();
-      return;
-    }
-  }
-  if (event.key === "Enter") {
-    event.preventDefault();
-    const before = editor.value.slice(0, start);
-    const after = editor.value.slice(end);
-    const lineStart = before.lastIndexOf("\n") + 1;
-    const indent = before.slice(lineStart).match(/^[ \t]*/)[0];
-    const extraIndent = /[([{]\s*$/.test(before) ? "  " : "";
-    if (extraIndent && /^[)\]}]/.test(after)) {
-      const insertion = `\n${indent}${extraIndent}\n${indent}`;
-      editor.setRangeText(insertion, start, end, "end");
-      editor.setSelectionRange(start + 1 + indent.length + extraIndent.length, start + 1 + indent.length + extraIndent.length);
-    } else {
-      const insertion = `\n${indent}${extraIndent}`;
-      editor.setRangeText(insertion, start, end, "end");
-    }
-    update();
-  }
-});
-document.getElementById("code-editor").addEventListener("scroll", (event) => {
-  document.getElementById("line-numbers").scrollTop = event.target.scrollTop;
-});
-document.getElementById("code-editor").addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); runJavaScript(); }
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "j") {
+    event.preventDefault();
+    openTerminal();
+  }
+  if (event.key === "F5") {
+    event.preventDefault();
+    runJavaScript();
+  }
+  if (event.key === "F6") {
+    event.preventDefault();
+    stopProcesses();
+  }
+  if (event.key === "F9") {
+    event.preventDefault();
+    const position = editor.editorView.state.selection.main.head;
+    toggleBreakpoint(editor.editorView.state.doc.lineAt(position).number);
+  }
 });
 document.getElementById("file-tree").addEventListener("click", (event) => {
   const item = event.target.closest("[data-file]");
@@ -1559,12 +1727,45 @@ document.querySelectorAll(".menu-bar [data-menu]").forEach((button) => {
       view: showViewMenu,
       go: goToLine,
       run: runJavaScript,
-      terminal: showOutput,
+      terminal: openTerminal,
       help: showHelp
     };
     actions[button.dataset.menu]?.();
   });
 });
+document.getElementById("terminal-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  submitTerminalCommand(document.getElementById("terminal-input").value);
+});
+document.getElementById("terminal-input").addEventListener("keydown", (event) => {
+  if (event.key === "ArrowUp") {
+    event.preventDefault();
+    terminalHistoryIndex = Math.max(0, terminalHistoryIndex - 1);
+    event.currentTarget.value = terminalHistory[terminalHistoryIndex] || "";
+  } else if (event.key === "ArrowDown") {
+    event.preventDefault();
+    terminalHistoryIndex = Math.min(terminalHistory.length, terminalHistoryIndex + 1);
+    event.currentTarget.value = terminalHistory[terminalHistoryIndex] || "";
+  }
+});
+document.getElementById("terminal-clear").addEventListener("click", () => {
+  document.getElementById("terminal-output").replaceChildren();
+});
+document.getElementById("terminal-stop").addEventListener("click", stopProcesses);
+document.getElementById("terminal-close").addEventListener("click", () => {
+  document.getElementById("terminal-panel").hidden = true;
+});
+document.getElementById("debug-file").addEventListener("click", startDebugging);
+document.querySelectorAll("[data-debug-action]").forEach((button) => {
+  button.addEventListener("click", () => runDebuggerAction(button.dataset.debugAction));
+});
+document.querySelectorAll("[data-terminal-tab]").forEach((button) => {
+  button.addEventListener("click", () => setTerminalTab(button.dataset.terminalTab));
+});
+if (nativeApp) {
+  window.snowfall.onProcessEvent(onProcessEvent);
+  window.snowfall.onDebugEvent(onDebugEvent);
+}
 window.addEventListener("message", (event) => {
   if (!executionFrame || event.source !== executionFrame.contentWindow || !event.data?.snowfall) return;
   if (event.data.type === "done") {
@@ -1592,8 +1793,10 @@ window.addEventListener("beforeunload", (event) => {
   stopExecution();
 });
 
-state.activeFile = state.activeFile || "src/main.js";
-openFile(activeFile());
+if (!nativeApp) {
+  state.activeFile = state.activeFile || "src/main.js";
+  openFile(activeFile());
+}
 applyLanguage();
 if (nativeApp) {
   window.snowfall.getProject()
