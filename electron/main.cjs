@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
@@ -110,6 +110,27 @@ async function listProjectEntries(directory = projectRoot, relativeDirectory = "
 async function projectSnapshot(root = projectRoot) {
   const entries = await listProjectEntries(root);
   return { name: path.basename(root), ...entries };
+}
+
+async function renameProjectEntry(fromPath, toPath) {
+  const source = resolveProjectPath(fromPath);
+  const target = resolveProjectPath(toPath);
+  await assertInsideProject(source);
+  const relativeTarget = path.relative(source, target);
+  if (relativeTarget && !relativeTarget.startsWith(`..${path.sep}`) && !path.isAbsolute(relativeTarget)) {
+    throw new Error("A folder cannot be moved inside itself.");
+  }
+  if (source === target) return toPath;
+  await ensureProjectDirectory(path.dirname(target));
+  await assertInsideProject(target, { allowMissing: true });
+  try {
+    await fs.access(target);
+    throw new Error("An item with that name already exists.");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  await fs.rename(source, target);
+  return toPath;
 }
 
 async function initializeProject() {
@@ -550,6 +571,29 @@ function registerIpcHandlers() {
     await ensureProjectDirectory(path.dirname(target));
     await fs.mkdir(target);
     await assertInsideProject(target);
+    return true;
+  });
+  ipcMain.handle("file:rename", async (_event, fromPath, toPath) => {
+    if (typeof fromPath !== "string" || typeof toPath !== "string") throw new Error("Both paths are required.");
+    return renameProjectEntry(fromPath, toPath);
+  });
+  ipcMain.handle("file:delete", async (_event, filePath) => {
+    const target = resolveProjectPath(filePath);
+    await assertInsideProject(target);
+    await fs.rm(target, { recursive: true, force: false });
+    return true;
+  });
+  ipcMain.handle("path:reveal", async (_event, filePath) => {
+    const target = resolveProjectPath(filePath, { allowRoot: true });
+    await assertInsideProject(target);
+    shell.showItemInFolder(target);
+    return true;
+  });
+  ipcMain.handle("url:open", async (_event, value) => {
+    if (typeof value !== "string") throw new Error("A URL is required.");
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP and HTTPS links can be opened.");
+    await shell.openExternal(url.href);
     return true;
   });
   ipcMain.handle("file:compile", async (_event, filePath) => {

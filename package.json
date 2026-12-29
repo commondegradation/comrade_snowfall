@@ -10,7 +10,7 @@
     "start": "electron .",
     "predev": "npm run build",
     "dev": "electron .",
-    "check": "node --check app.js && node --check editor.mjs && node --check math.mjs && node --check validation.mjs && node --check scripts/build.mjs && node --check electron/main.cjs && node --check electron/preload.cjs",
+    "check": "node --check app.js && node --check editor.mjs && node --check math.mjs && node --check validation.mjs && node --check drafting.mjs && node --check scripts/build.mjs && node --check electron/main.cjs && node --check electron/preload.cjs",
     "test": "node --test"
   },
   "devDependencies": {

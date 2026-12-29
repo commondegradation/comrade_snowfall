@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="ocean">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,33 +56,76 @@
               <svg viewBox="0 0 24 24"><path d="M8.5 3.5h7v5h5v7h-5v5h-7v-5h-5v-7h5z"/></svg>
             </button>
           </div>
-          <button class="activity-button settings-button" aria-label="Settings" title="Settings">
+          <button class="activity-button settings-button" data-panel="settings" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5-1.2-2.1 1.2-.9a6 6 0 0 1 0-1.8l-1.2-.9 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h2.5l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.2.9a6 6 0 0 1-.1 1.7Z" transform="translate(-1 -1) scale(.96)"/></svg>
           </button>
         </aside>
 
         <aside class="sidebar" id="sidebar">
-          <div class="sidebar-heading">
-            <span data-i18n="explorer">Проводник</span>
-            <button id="new-file" class="icon-button" aria-label="New file" title="New file">
-              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-            </button>
-          </div>
-          <div class="project-heading">
-            <button id="open-project" class="project-open" title="Open project folder">
-              <svg viewBox="0 0 24 24"><path d="m9 18 6-12M4 8l-4 4 4 4m16-8 4 4-4 4"/></svg>
-              <span id="project-folder-name">COMRADESNOWFALL</span>
-            </button>
-            <button id="new-folder" class="icon-button subtle" aria-label="New folder" title="New folder">
-              <svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/><path d="M12 11v5m-2.5-2.5h5"/></svg>
-            </button>
-          </div>
-          <div class="file-tree" id="file-tree" role="tree"></div>
-          <div class="sidebar-footer">
-            <div class="sidebar-foot-title" data-i18n="outline">Структура файла</div>
-            <div class="outline-line"><span class="outline-icon">◇</span><span>createScene()</span></div>
-            <div class="outline-line"><span class="outline-icon">◇</span><span>drawSnowflake()</span></div>
-          </div>
+          <section class="sidebar-panel" id="explorer-panel">
+            <div class="sidebar-heading">
+              <span data-i18n="explorer">Проводник</span>
+              <button id="new-file" class="icon-button" aria-label="New file" title="New file">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+            <div class="project-heading">
+              <button id="open-project" class="project-open" title="Open project folder">
+                <svg viewBox="0 0 24 24"><path d="m9 18 6-12M4 8l-4 4 4 4m16-8 4 4-4 4"/></svg>
+                <span id="project-folder-name">COMRADESNOWFALL</span>
+              </button>
+              <button id="new-folder" class="icon-button subtle" aria-label="New folder" title="New folder">
+                <svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/><path d="M12 11v5m-2.5-2.5h5"/></svg>
+              </button>
+            </div>
+            <div class="file-tree" id="file-tree" role="tree"></div>
+            <div class="sidebar-footer">
+              <div class="sidebar-foot-title" data-i18n="outline">Структура файла</div>
+              <div class="outline-line"><span class="outline-icon">◇</span><span>createScene()</span></div>
+              <div class="outline-line"><span class="outline-icon">◇</span><span>drawSnowflake()</span></div>
+            </div>
+          </section>
+          <section class="sidebar-panel sidebar-content-panel" id="search-panel" hidden>
+            <div class="sidebar-heading"><span data-i18n="panelSearch">Поиск</span></div>
+            <label class="sidebar-field-label" for="search-input" data-i18n="searchHint">Введите имя файла для поиска:</label>
+            <input id="search-input" class="sidebar-input" type="search" autocomplete="off" spellcheck="false">
+            <div id="search-results" class="search-results" role="listbox" aria-live="polite"></div>
+          </section>
+          <section class="sidebar-panel sidebar-content-panel" id="extensions-panel" hidden>
+            <div class="sidebar-heading"><span data-i18n="panelExtensions">Расширения</span></div>
+            <p class="sidebar-panel-note" data-i18n="extensionInfo">Дополнительные расширения можно подключить позже.</p>
+            <ul class="extension-list">
+              <li>JavaScript · SVG</li>
+              <li>3D · JSON</li>
+              <li data-i18n="viewMath">Математика</li>
+            </ul>
+          </section>
+          <section class="sidebar-panel sidebar-content-panel" id="settings-panel" hidden>
+            <div class="sidebar-heading"><span data-i18n="panelSettings">Настройки</span></div>
+            <div class="settings-section">
+              <div class="settings-label" data-i18n="themeSetting">Тема оформления</div>
+              <div class="theme-options" role="group" aria-label="Theme">
+                <button class="theme-option" data-theme-choice="ocean" aria-pressed="false">
+                  <span class="theme-swatch theme-swatch-ocean" aria-hidden="true"></span><span data-i18n="themeOcean">Океан</span>
+                </button>
+                <button class="theme-option" data-theme-choice="paper" aria-pressed="false">
+                  <span class="theme-swatch theme-swatch-paper" aria-hidden="true"></span><span data-i18n="themePaper">Бумага</span>
+                </button>
+                <button class="theme-option" data-theme-choice="monochrome" aria-pressed="false">
+                  <span class="theme-swatch theme-swatch-monochrome" aria-hidden="true"></span><span data-i18n="themeMonochrome">Монохром</span>
+                </button>
+              </div>
+            </div>
+            <div class="settings-section">
+              <div class="settings-label" data-i18n="languageSetting">Язык интерфейса</div>
+              <button id="settings-language-toggle" class="sidebar-action"></button>
+            </div>
+            <div class="settings-section">
+              <div class="settings-label" data-i18n="projectSetting">Папка проекта</div>
+              <div id="settings-project-name" class="settings-project-name"></div>
+              <button id="settings-open-project" class="sidebar-action" data-i18n="openProject">Открыть папку проекта</button>
+            </div>
+          </section>
         </aside>
 
         <main class="main-area">

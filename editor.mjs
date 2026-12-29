@@ -44,16 +44,16 @@ const languageByExtension = new Map([
 ]);
 
 const syntaxStyle = HighlightStyle.define([
-  { tag: tags.keyword, color: "#c792ea" },
-  { tag: [tags.string, tags.special(tags.string)], color: "#c3e88d" },
-  { tag: tags.number, color: "#f78c6c" },
-  { tag: tags.comment, color: "#737b91", fontStyle: "italic" },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "#82aaff" },
-  { tag: [tags.typeName, tags.className, tags.namespace], color: "#ffcb6b" },
-  { tag: [tags.propertyName, tags.attributeName], color: "#f07178" },
-  { tag: [tags.operator, tags.punctuation, tags.bracket], color: "#89ddff" },
-  { tag: tags.bool, color: "#ff9cac" },
-  { tag: tags.invalid, color: "#ff5370", textDecoration: "underline wavy" }
+  { tag: tags.keyword, color: "var(--syntax-keyword)" },
+  { tag: [tags.string, tags.special(tags.string)], color: "var(--syntax-string)" },
+  { tag: tags.number, color: "var(--syntax-number)" },
+  { tag: tags.comment, color: "var(--syntax-comment)", fontStyle: "italic" },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--syntax-function)" },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: "var(--syntax-type)" },
+  { tag: [tags.propertyName, tags.attributeName], color: "var(--syntax-property)" },
+  { tag: [tags.operator, tags.punctuation, tags.bracket], color: "var(--syntax-punctuation)" },
+  { tag: tags.bool, color: "var(--syntax-bool)" },
+  { tag: tags.invalid, color: "#ef4444", textDecoration: "underline wavy" }
 ]);
 
 const breakpointEffect = StateEffect.define();
@@ -93,23 +93,23 @@ class BreakpointMarker extends GutterMarker {
 }
 
 const editorTheme = EditorView.theme({
-  "&": { height: "100%", color: "#e5e5e1", backgroundColor: "#111111" },
+  "&": { height: "100%", color: "var(--editor-ink)", backgroundColor: "var(--editor-surface)" },
   ".cm-scroller": { overflow: "auto", fontFamily: "var(--mono)", fontSize: "12px", lineHeight: "1.65" },
-  ".cm-content": { caretColor: "#eeeeea", padding: "14px 0" },
+  ".cm-content": { caretColor: "var(--editor-cursor)", padding: "14px 0" },
   ".cm-line": { padding: "0 14px" },
-  ".cm-gutters": { color: "#777873", backgroundColor: "#111111", border: "none" },
+  ".cm-gutters": { color: "var(--muted)", backgroundColor: "var(--editor-gutter)", borderRight: "1px solid var(--panel-border)" },
   ".cm-gutter": { minWidth: "42px" },
-  ".cm-breakpoint-gutter": { width: "14px", color: "#ff6b66", cursor: "pointer" },
+  ".cm-breakpoint-gutter": { width: "14px", color: "#ef4444", cursor: "pointer" },
   ".cm-breakpoint-gutter .cm-gutterElement": { padding: "0 0 0 1px" },
   ".cm-breakpoint-marker": { fontSize: "9px" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 5px" },
-  ".cm-activeLineGutter": { color: "#f0efeb", backgroundColor: "#ffffff12" },
-  ".cm-activeLine": { backgroundColor: "#ffffff08" },
-  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "#41413d !important" },
+  ".cm-activeLineGutter": { color: "var(--editor-ink)", backgroundColor: "var(--editor-active-gutter)" },
+  ".cm-activeLine": { backgroundColor: "var(--editor-active-line)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "var(--editor-selection) !important" },
   "&.cm-focused": { outline: "none" },
-  ".cm-cursor": { borderLeftColor: "#f2f1ed" },
-  ".cm-tooltip": { color: "#e8e7e2", backgroundColor: "#20201e", border: "1px solid #444440" },
-  ".cm-tooltip-autocomplete ul li[aria-selected]": { color: "#fff", backgroundColor: "#393936" }
+  ".cm-cursor": { borderLeftColor: "var(--editor-cursor)" },
+  ".cm-tooltip": { color: "var(--editor-ink)", backgroundColor: "var(--panel-raised)", border: "1px solid var(--panel-border)" },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": { color: "var(--text)", backgroundColor: "var(--accent)" }
 }, { dark: true });
 
 export function createCodeEditor(host, { initialDoc = "", onChange = () => {}, onBreakpointChange = () => {} } = {}) {

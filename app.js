@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { evaluateExpression } from "./math.mjs";
 import { validateSource } from "./validation.mjs";
 import { createCodeEditor } from "./editor.mjs";
+import { createDrawingDocument, createDraftingWorkspace, drawingToDxf, drawingToSvg, normalizeDrawingDocument } from "./drafting.mjs";
 
 const STORAGE_KEY = "comrade-snowfall.workspace.v1";
 const starterFiles = {
@@ -38,9 +40,13 @@ const fileIcons = { "js": "JS", "mjs": "JS", "ts": "TS", "svg": "◇", "glb": "�
 const translations = {
   ru: {
     menuFile: "Файл", menuEdit: "Правка", menuSelection: "Выделение", menuView: "Вид", menuGo: "Переход", menuRun: "Запуск", menuTerminal: "Терминал", menuHelp: "Справка",
+    contextOpen: "Открыть", contextRename: "Переименовать", contextDelete: "Удалить", contextCopyPath: "Копировать путь", contextReveal: "Показать в папке",
+    deleteConfirm: "Удалить выбранный файл или папку вместе с содержимым?", renamePrompt: "Новое имя или путь:",
     explorer: "Проводник", outline: "Структура файла", run: "Запустить", compile: "Проверить", openProject: "Открыть папку проекта",
     fileReadError: "Не удалось открыть файл:", fileSaveError: "Не удалось сохранить файл:", fileCreateError: "Не удалось создать:", projectOpenError: "Не удалось открыть проект:",
     panelSearch: "Поиск", panelExtensions: "Расширения", panelSettings: "Настройки", searchHint: "Введите имя файла для поиска:", noResults: "Файл не найден.",
+    searchPlaceholder: "Имя файла или текст…", searchPromptHint: "Совпадения появятся здесь", themeSetting: "Тема оформления",
+    themeOcean: "Океан", themePaper: "Бумага", themeMonochrome: "Монохром", aboutAction: "О приложении",
     actionsTitle: "Действия", saveAction: "Сохранить", checkAction: "Проверить код", runAction: "Запустить код", newFileAction: "Создать файл",
     undoAction: "Отменить", redoAction: "Повторить", cutAction: "Вырезать", copyAction: "Копировать", pasteAction: "Вставить",
     selectAllAction: "Выделить всё", selectLineAction: "Выделить строку", goToLineAction: "Перейти к строке",
@@ -76,10 +82,34 @@ const translations = {
     shapeCube: "Куб", shapeSphere: "Сфера", shapePyramid: "Пирамида", shapeCount: "Примитивов:", addShape: "Добавить примитив",
     drawHint: "Рисуйте свободно — эскиз сохраняется в этом браузере.", clearDrawing: "Очистить холст",
     diagramTitle: "Новая схема", addNode: "Добавить блок", diagramHint: "Нажмите на блок, чтобы изменить его название.",
+    diagramConnect: "Соединить блоки", diagramConnectStart: "Выберите первый блок для связи.", diagramConnectFinish: "Теперь выберите второй блок.",
+    diagramImage: "Прикрепить изображение", diagramLink: "Прикрепить ссылку", diagramRemoveAttachment: "Убрать вложение",
+    diagramImageTooLarge: "Изображение должно быть не больше 1 МБ.", diagramInvalidLink: "Разрешены только ссылки HTTP и HTTPS.",
+    diagramSelectNode: "Сначала выберите блок.",
     calcLabel: "ВЫРАЖЕНИЕ", calculate: "Вычислить", calcHint: "Поддерживаются: + − × ÷ ^, скобки, pi, e, sin, cos, tan, sqrt, abs, log, ln.",
     calcError: "Проверьте выражение", mathTitle: "Математическая лаборатория",
     threeTitle: "Пространственная лаборатория", threeDescription: "Собирайте объёмные формы из базовых геометрических примитивов.",
     drawTitle: "Свободный рисунок", diagramDescription: "Визуализируйте идеи в виде связанной блок-схемы.",
+    draftModeTitle: "Чертёж ЕСКД", draftSketchMode: "Эскиз", draftGOSTMode: "Чертёж по ЕСКД",
+    draftTool_select: "Выбор", draftTool_line: "Отрезок", draftTool_polyline: "Ломаная", draftTool_rectangle: "Прямоугольник",
+    draftTool_circle: "Окружность", draftTool_arc: "Дуга (центр, начало, конец)", draftTool_dimension: "Размер", draftTool_centerline: "Осевая линия",
+    draftTool_text: "Текст", draftTool_erase: "Ластик", draftUndo: "Отменить действие", draftRedo: "Повторить действие",
+    draftDelete: "Удалить выбранное", draftSnap: "Привязка 5 мм", draftOrtho: "Орто", draftToggleLayer: "Показать / скрыть слой",
+    draftLayer: "Слой", draftLayer_object: "Основная линия", draftLayer_thin: "Тонкая линия",
+    draftLayer_center: "Штрихпунктирная осевая", draftLayer_hidden: "Штриховая невидимого контура",
+    draftLayer_dimension: "Размерная линия", draftLayer_construction: "Линия построения",
+    draftFormat: "Формат листа", draftOrientation: "Ориентация листа", draftPortrait: "Книжная", draftLandscape: "Альбомная",
+    draftScale: "Масштаб", draftZoomOut: "Уменьшить", draftZoomIn: "Увеличить", draftFit: "Вписать лист",
+    draftTitleBlock: "Основная надпись (ГОСТ 2.104)", draftExportSvg: "Экспорт SVG", draftExportDxf: "Экспорт DXF",
+    draftSave: "Сохранить чертёж", draftTitleBlockEditor: "Основная надпись чертежа",
+    draftDesignation: "Обозначение", draftTitle: "Наименование", draftOrganization: "Организация",
+    draftDeveloper: "Разработал", draftChecker: "Проверил", draftController: "Технический контроль",
+    draftApprover: "Утвердил", draftDate: "Дата", draftSheet: "Лист", draftSheets: "Листов",
+    draftTextPrompt: "Текст надписи:", draftNamePrompt: "Имя файла чертежа:", draftSaved: "Чертёж сохранён в SVG и редактируемом формате.",
+    draftExported: "Файл чертежа экспортирован.", draftInvalid: "Не удалось открыть файл чертежа:",
+    modelDuplicate: "Дублировать объект", modelDelete: "Удалить объект", modelMove: "Переместить (G)",
+    modelRotate: "Вращать (R)", modelScale: "Масштаб (S)", modelProperties: "Свойства объекта",
+    modelObject: "Имя", modelColor: "Материал / цвет", modelHint: "Выберите объект. G — перемещение, R — вращение, S — масштаб, Ctrl+D — дубликат.",
     codeTitle: "Редактор кода", codeDescription: "Пишите JavaScript, сохраняйте файлы и проверяйте запуск.",
     menuImport: "Открыть файл…", menuClose: "Закрыть текущий файл", menuRunFile: "Запустить JavaScript", searchPrompt: "Поиск по файлам",
     fileType: "Файл", language: "Язык",
@@ -96,9 +126,13 @@ const translations = {
   },
   en: {
     menuFile: "File", menuEdit: "Edit", menuSelection: "Selection", menuView: "View", menuGo: "Go", menuRun: "Run", menuTerminal: "Terminal", menuHelp: "Help",
+    contextOpen: "Open", contextRename: "Rename", contextDelete: "Delete", contextCopyPath: "Copy path", contextReveal: "Reveal in folder",
+    deleteConfirm: "Delete the selected file or folder and its contents?", renamePrompt: "New name or path:",
     explorer: "Explorer", outline: "File outline", run: "Run", compile: "Check", openProject: "Open project folder",
     fileReadError: "Could not open file:", fileSaveError: "Could not save file:", fileCreateError: "Could not create:", projectOpenError: "Could not open project:",
     panelSearch: "Search", panelExtensions: "Extensions", panelSettings: "Settings", searchHint: "Enter a file name to search:", noResults: "File not found.",
+    searchPlaceholder: "File name or text…", searchPromptHint: "Matches will appear here", themeSetting: "Color theme",
+    themeOcean: "Ocean", themePaper: "Paper", themeMonochrome: "Monochrome", aboutAction: "About",
     actionsTitle: "Actions", saveAction: "Save", checkAction: "Check code", runAction: "Run code", newFileAction: "Create file",
     undoAction: "Undo", redoAction: "Redo", cutAction: "Cut", copyAction: "Copy", pasteAction: "Paste",
     selectAllAction: "Select all", selectLineAction: "Select line", goToLineAction: "Go to line",
@@ -134,10 +168,34 @@ const translations = {
     shapeCube: "Cube", shapeSphere: "Sphere", shapePyramid: "Pyramid", shapeCount: "Primitives:", addShape: "Add primitive",
     drawHint: "Draw freely — your sketch is saved in this browser.", clearDrawing: "Clear canvas",
     diagramTitle: "New diagram", addNode: "Add block", diagramHint: "Click a block to change its name.",
+    diagramConnect: "Connect blocks", diagramConnectStart: "Select the first block to connect.", diagramConnectFinish: "Now select the second block.",
+    diagramImage: "Attach image", diagramLink: "Attach link", diagramRemoveAttachment: "Remove attachment",
+    diagramImageTooLarge: "Images must be 1 MB or smaller.", diagramInvalidLink: "Only HTTP and HTTPS links are allowed.",
+    diagramSelectNode: "Select a block first.",
     calcLabel: "EXPRESSION", calculate: "Calculate", calcHint: "Supported: + − × ÷ ^, parentheses, pi, e, sin, cos, tan, sqrt, abs, log, ln.",
     calcError: "Check your expression", mathTitle: "Math lab",
     threeTitle: "3D workspace", threeDescription: "Build spatial forms from basic geometric primitives.",
     drawTitle: "Free drawing", diagramDescription: "Visualize ideas as a connected flow diagram.",
+    draftModeTitle: "ESKD drafting", draftSketchMode: "Sketch", draftGOSTMode: "ESKD drawing",
+    draftTool_select: "Select", draftTool_line: "Line", draftTool_polyline: "Polyline", draftTool_rectangle: "Rectangle",
+    draftTool_circle: "Circle", draftTool_arc: "Arc (center, start, end)", draftTool_dimension: "Dimension", draftTool_centerline: "Center line",
+    draftTool_text: "Text", draftTool_erase: "Erase", draftUndo: "Undo", draftRedo: "Redo",
+    draftDelete: "Delete selected", draftSnap: "Snap 5 mm", draftOrtho: "Ortho", draftToggleLayer: "Toggle layer visibility",
+    draftLayer: "Layer", draftLayer_object: "Visible outline", draftLayer_thin: "Thin line",
+    draftLayer_center: "Center line", draftLayer_hidden: "Hidden outline", draftLayer_dimension: "Dimensions",
+    draftLayer_construction: "Construction", draftFormat: "Sheet format", draftOrientation: "Sheet orientation",
+    draftPortrait: "Portrait", draftLandscape: "Landscape", draftScale: "Scale",
+    draftZoomOut: "Zoom out", draftZoomIn: "Zoom in", draftFit: "Fit sheet",
+    draftTitleBlock: "Title block (GOST 2.104)", draftExportSvg: "Export SVG", draftExportDxf: "Export DXF",
+    draftSave: "Save drawing", draftTitleBlockEditor: "Drawing title block",
+    draftDesignation: "Designation", draftTitle: "Title", draftOrganization: "Organization",
+    draftDeveloper: "Developer", draftChecker: "Checker", draftController: "Technical control",
+    draftApprover: "Approved by", draftDate: "Date", draftSheet: "Sheet", draftSheets: "Sheets",
+    draftTextPrompt: "Text label:", draftNamePrompt: "Drawing file name:", draftSaved: "Drawing saved as SVG and editable source.",
+    draftExported: "Drawing file exported.", draftInvalid: "Could not open drawing file:",
+    modelDuplicate: "Duplicate object", modelDelete: "Delete object", modelMove: "Move (G)",
+    modelRotate: "Rotate (R)", modelScale: "Scale (S)", modelProperties: "Object properties",
+    modelObject: "Name", modelColor: "Material / color", modelHint: "Select an object. G moves, R rotates, S scales, Ctrl+D duplicates.",
     codeTitle: "Code editor", codeDescription: "Write JavaScript, save files, and test your code.",
     menuImport: "Open file…", menuClose: "Close current file", menuRunFile: "Run JavaScript", searchPrompt: "Search files",
     fileType: "File", language: "Language", unsupportedRun: "Only .js files can run. .mjs files can be syntax-checked, but module execution is not connected yet.",
@@ -155,6 +213,9 @@ const translations = {
 
 let state = loadState();
 let activeView = "code";
+let activePanel = "explorer";
+let activeTheme = state.theme || "ocean";
+let drawingMode = "draft";
 let language = state.language || "ru";
 let executionFrame;
 let executionTimer;
@@ -168,9 +229,15 @@ let renderer3d;
 let camera3d;
 let scene3d;
 let controls3d;
+let transformControls3d;
+let selected3d;
+let selectionHelper3d;
 let animationFrame3d;
 let modelRoot;
 let activeAsset;
+let selectedDiagramNodeId;
+let diagramLinkMode = false;
+let diagramLinkStart;
 let allowWindowClose = false;
 let windowClosePending = false;
 let activeProcessId;
@@ -202,25 +269,94 @@ function loadState() {
       files: { ...starterFiles, ...(saved.files || {}) },
       folders: saved.folders || [],
       language: saved.language || "ru",
+      theme: ["ocean", "paper", "monochrome"].includes(saved.theme) ? saved.theme : "ocean",
       drawing: saved.drawing || null,
       drawingStrokes: Array.isArray(saved.drawingStrokes) ? saved.drawingStrokes : [],
+      drafting: saved.drafting ? normalizeDrawingDocument(saved.drafting) : createDrawingDocument(),
       diagramNodes: Array.isArray(saved.diagramNodes) ? saved.diagramNodes : [],
+      diagramLinks: Array.isArray(saved.diagramLinks) ? saved.diagramLinks : [],
       breakpoints: saved.breakpoints && typeof saved.breakpoints === "object" ? saved.breakpoints : {}
     };
   } catch (error) {
     console.error("Could not read the saved workspace:", error);
-    return { files: { ...starterFiles }, folders: [], language: "ru", drawing: null, drawingStrokes: [], diagramNodes: [], breakpoints: {} };
+    return { files: { ...starterFiles }, folders: [], language: "ru", theme: "ocean", drawing: null, drawingStrokes: [], drafting: createDrawingDocument(), diagramNodes: [], diagramLinks: [], breakpoints: {} };
   }
 }
 
 function persist() {
-  const savedState = { language, drawing: state.drawing, drawingStrokes, diagramNodes: state.diagramNodes, breakpoints: state.breakpoints };
+  const savedState = { language, theme: activeTheme, drawing: state.drawing, drawingStrokes, drafting: state.drafting, diagramNodes: state.diagramNodes, diagramLinks: state.diagramLinks, breakpoints: state.breakpoints };
   if (!nativeApp) Object.assign(savedState, { files: state.files, folders: state.folders });
   localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
 }
 
 function t(key) {
   return translations[language][key] || translations.en[key] || key;
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = activeTheme;
+  document.querySelectorAll("[data-theme-choice]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.themeChoice === activeTheme));
+  });
+}
+
+function openSidebarPanel(panel, { focusSearch = false } = {}) {
+  activePanel = panel;
+  document.getElementById("sidebar").hidden = false;
+  document.querySelectorAll(".activity-button[data-panel]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.panel === panel);
+  });
+  for (const name of ["explorer", "search", "extensions", "settings"]) {
+    document.getElementById(`${name}-panel`).hidden = name !== panel;
+  }
+  if (panel === "search") {
+    renderSearchResults(document.getElementById("search-input").value);
+    if (focusSearch) document.getElementById("search-input").focus();
+  }
+}
+
+function renderSearchResults(query) {
+  const results = document.getElementById("search-results");
+  results.replaceChildren();
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  if (!normalizedQuery) {
+    results.textContent = t("searchPromptHint");
+    return;
+  }
+
+  const matches = [];
+  for (const [filePath, contents] of Object.entries(state.files)) {
+    const pathMatches = filePath.toLocaleLowerCase().includes(normalizedQuery);
+    const lines = String(contents).split(/\r?\n/);
+    const lineNumber = lines.findIndex((line) => line.toLocaleLowerCase().includes(normalizedQuery));
+    if (pathMatches || lineNumber >= 0) matches.push({ filePath, lineNumber, excerpt: lineNumber >= 0 ? lines[lineNumber].trim() : "" });
+  }
+  if (!matches.length) {
+    results.textContent = t("noResults");
+    return;
+  }
+
+  for (const match of matches.slice(0, 100)) {
+    const result = document.createElement("button");
+    result.type = "button";
+    result.className = "search-result";
+    result.setAttribute("role", "option");
+    const path = document.createElement("span");
+    path.className = "search-result-path";
+    path.textContent = match.filePath;
+    result.append(path);
+    if (match.lineNumber >= 0) {
+      const excerpt = document.createElement("span");
+      excerpt.className = "search-result-excerpt";
+      excerpt.textContent = `${match.lineNumber + 1}: ${match.excerpt}`;
+      result.append(excerpt);
+    }
+    result.addEventListener("click", async () => {
+    await openFile(match.filePath);
+    if (match.lineNumber >= 0) editor.revealLine(match.lineNumber + 1);
+    });
+    results.append(result);
+  }
 }
 
 function applyLanguage() {
@@ -234,6 +370,9 @@ function applyLanguage() {
   document.getElementById("language-toggle").title = language === "ru" ? "English" : "Русский";
   document.querySelectorAll("[data-i18n-title]").forEach((button) => {
     button.title = t(button.dataset.i18nTitle);
+    button.setAttribute("aria-label", t(button.dataset.i18nTitle));
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
   });
   document.getElementById("new-file").title = t("createFile");
   document.getElementById("new-folder").title = t("createFolder");
@@ -250,7 +389,7 @@ function applyLanguage() {
   document.getElementById("code-editor").setAttribute("aria-label", t("codeTitle"));
   document.getElementById("code-editor").placeholder = state.activeFile ? "" : t("emptyEditor");
   document.querySelectorAll(".activity-button").forEach((button) => {
-    const key = ({ explorer: "explorer", search: "panelSearch", extensions: "panelExtensions" })[button.dataset.panel] || "panelSettings";
+    const key = ({ explorer: "explorer", search: "panelSearch", extensions: "panelExtensions", settings: "panelSettings" })[button.dataset.panel] || "panelSettings";
     button.title = t(key);
     if (button.dataset.panel) button.setAttribute("aria-label", t(key));
     else button.setAttribute("aria-label", t("panelSettings"));
@@ -260,6 +399,13 @@ function applyLanguage() {
     button.textContent = t(key);
   });
   document.getElementById("terminal-input").placeholder = t("terminalCommand");
+  document.getElementById("search-input").placeholder = t("searchPlaceholder");
+  document.getElementById("settings-language-toggle").textContent = language === "ru" ? "Русский" : "English";
+  document.getElementById("settings-project-name").textContent = projectName;
+  document.getElementById("settings-open-project").title = t("openProject");
+  document.querySelector(".theme-options").setAttribute("aria-label", t("themeSetting"));
+  applyTheme();
+  if (activePanel === "search") renderSearchResults(document.getElementById("search-input").value);
   document.getElementById("terminal-clear").title = t("terminalClear");
   document.getElementById("terminal-stop").title = t("terminalStop");
   document.getElementById("terminal-close").title = t("terminalClose");
@@ -283,6 +429,7 @@ async function loadNativeProject(project) {
   projectName = project.name;
   activeAsset = undefined;
   state.diagramNodes = [];
+  state.diagramLinks = [];
   state.files = Object.fromEntries(project.files.map((filePath) => [filePath, ""]));
   state.folders = [...new Set([...(project.folders || []), ...project.files.flatMap((filePath) => {
     const segments = filePath.split("/");
@@ -290,6 +437,7 @@ async function loadNativeProject(project) {
   })])];
   document.getElementById("window-project-name").textContent = project.name;
   document.getElementById("project-folder-name").textContent = project.name.toUpperCase();
+  document.getElementById("settings-project-name").textContent = project.name;
   renderTree();
   const nextFile = state.files[state.activeFile] !== undefined ? state.activeFile : project.files[0];
   state.activeFile = undefined;
@@ -359,6 +507,121 @@ function renderTree() {
     });
   }
   appendDirectory(tree, "", 0);
+  if (activePanel === "search") renderSearchResults(document.getElementById("search-input").value);
+}
+
+function showFileContextMenu(filePath, kind, event) {
+  event.preventDefault();
+  document.querySelector(".file-context-menu")?.remove();
+  const menu = document.createElement("div");
+  menu.className = "file-context-menu";
+  menu.setAttribute("role", "menu");
+  const actions = [
+    { action: "open", label: t("contextOpen"), hidden: kind === "folder" },
+    { action: "rename", label: t("contextRename") },
+    { action: "copy", label: t("contextCopyPath") },
+    { action: "reveal", label: t("contextReveal") },
+    { action: "delete", label: t("contextDelete"), danger: true }
+  ];
+  for (const item of actions) {
+    if (item.hidden) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = item.label;
+    button.dataset.danger = String(Boolean(item.danger));
+    button.setAttribute("role", "menuitem");
+    button.addEventListener("click", async () => {
+      menu.remove();
+      await handleFileContextAction(item.action, filePath, kind);
+    });
+    menu.append(button);
+  }
+  document.body.append(menu);
+  menu.style.left = `${Math.max(4, Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 4))}px`;
+  menu.addEventListener("pointerdown", (pointerEvent) => pointerEvent.stopPropagation());
+  menu.querySelector("button")?.focus();
+}
+
+async function handleFileContextAction(action, filePath, kind) {
+  if (action === "open") return openFile(filePath);
+  if (action === "copy") {
+    try {
+      await navigator.clipboard.writeText(filePath);
+      notify(t("saved"), "success");
+    } catch (error) {
+      notify(`${t("clipboardError")} ${error.message}`, "error");
+    }
+    return;
+  }
+  if (action === "reveal") {
+    if (!nativeApp) return;
+    try {
+      await window.snowfall.revealPath(filePath);
+    } catch (error) {
+      notify(`${t("fileReadError")} ${error.message}`, "error");
+    }
+    return;
+  }
+  if (action === "rename") {
+    const entered = await askText(t("renamePrompt"), filePath, t("contextRename"));
+    if (!entered) return;
+    const nextPath = normalizeProjectPath(entered);
+    if (!nextPath) return notify(t("invalidPath"), "warning");
+    if (nextPath === filePath) return;
+    if (Object.hasOwn(state.files, nextPath) || state.folders.includes(nextPath)) return notify(t("fileExists"), "warning");
+    if (kind === "file" && state.activeFile === filePath && !await confirmUnsavedChanges()) return;
+    try {
+      if (nativeApp) await window.snowfall.renameEntry(filePath, nextPath);
+      const matches = (entry) => kind === "folder" ? entry === filePath || entry.startsWith(`${filePath}/`) : entry === filePath;
+      const replacePath = (entry) => entry === filePath ? nextPath : `${nextPath}${entry.slice(filePath.length)}`;
+      const nextFiles = {};
+      for (const [entry, contents] of Object.entries(state.files)) nextFiles[matches(entry) ? replacePath(entry) : entry] = contents;
+      state.files = nextFiles;
+      state.folders = [...new Set(state.folders.map((entry) => matches(entry) ? replacePath(entry) : entry))];
+      if (state.activeFile && matches(state.activeFile)) state.activeFile = replacePath(state.activeFile);
+      if (activeAsset?.name && matches(activeAsset.name)) activeAsset.name = replacePath(activeAsset.name);
+      if (state.activeFile) {
+        const name = state.activeFile;
+        const filename = name.split("/").at(-1);
+        document.getElementById("active-tab-name").textContent = filename;
+        document.getElementById("pane-file-name").textContent = filename;
+        document.getElementById("breadcrumb-name").textContent = filename;
+        document.querySelector(".breadcrumb > span:first-child").textContent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : projectName;
+        document.getElementById("code-editor").dataset.loadedFile = name;
+      }
+      persist();
+      renderTree();
+    } catch (error) {
+      notify(`${t("fileCreateError")} ${error.message}`, "error");
+    }
+    return;
+  }
+  if (action === "delete") {
+    if (!await askConfirm(t("deleteConfirm"))) return;
+    if (kind === "file" && state.activeFile === filePath && !await confirmUnsavedChanges()) return;
+    try {
+      if (nativeApp) await window.snowfall.deleteEntry(filePath);
+      const matches = (entry) => kind === "folder" ? entry === filePath || entry.startsWith(`${filePath}/`) : entry === filePath;
+      state.files = Object.fromEntries(Object.entries(state.files).filter(([entry]) => !matches(entry)));
+      state.folders = state.folders.filter((entry) => !matches(entry));
+      if (state.activeFile && matches(state.activeFile)) {
+        state.activeFile = undefined;
+        document.getElementById("code-editor").value = "";
+        delete document.getElementById("code-editor").dataset.loadedFile;
+        setActiveTab("");
+      }
+      if (activeAsset?.name && matches(activeAsset.name)) {
+        activeAsset = undefined;
+        activeView = "code";
+      }
+      persist();
+      renderTree();
+      renderView();
+    } catch (error) {
+      notify(`${t("fileCreateError")} ${error.message}`, "error");
+    }
+  }
 }
 
 function makeTreeItem(filePath, kind, selected, depth) {
@@ -383,6 +646,24 @@ function makeTreeItem(filePath, kind, selected, depth) {
 
 async function openFile(name) {
   if (!Object.hasOwn(state.files, name)) return;
+  if (name.startsWith("drawings/") && name.endsWith(".snowfall.json")) {
+    if (state.activeFile && !await confirmUnsavedChanges()) return;
+    try {
+      const contents = nativeApp ? await window.snowfall.readFile(name) : state.files[name];
+      state.drafting = normalizeDrawingDocument(JSON.parse(contents));
+      state.activeFile = undefined;
+      activeAsset = { name, type: "drafting" };
+      drawingMode = "draft";
+      setActiveTab(name);
+      activeView = "draw";
+      persist();
+      renderView();
+      renderTree();
+    } catch (error) {
+      notify(`${t("draftInvalid")} ${error.message}`, "error");
+    }
+    return;
+  }
   if (extensionOf(name) === "glb") {
     try {
       if (state.activeFile && !await confirmUnsavedChanges()) return;
@@ -425,7 +706,9 @@ async function openFile(name) {
     if (state.activeFile && state.activeFile !== name && !await confirmUnsavedChanges()) return;
     try {
       const contents = nativeApp ? await window.snowfall.readFile(name) : state.files[name];
-      state.diagramNodes = parseDiagram(contents);
+      const diagram = parseDiagram(contents);
+      state.diagramNodes = diagram.nodes;
+      state.diagramLinks = diagram.links;
       state.activeFile = undefined;
       activeAsset = { name, type: "diagram" };
       setActiveTab(name);
@@ -504,13 +787,32 @@ function languageName(extension) {
 
 function parseDiagram(contents) {
   const document = JSON.parse(contents);
-  if (document?.version !== 1 || !Array.isArray(document.nodes)) throw new Error(t("invalidDiagram"));
-  return document.nodes.map((node) => {
+  if (![1, 2].includes(document?.version) || !Array.isArray(document.nodes)) throw new Error(t("invalidDiagram"));
+  const nodes = document.nodes.map((node) => {
     if (typeof node?.id !== "string" || typeof node.title !== "string" || !Number.isFinite(node.x) || !Number.isFinite(node.y)) {
       throw new Error(t("invalidDiagram"));
     }
-    return { id: node.id, title: node.title, x: Math.max(0, Math.min(90, node.x)), y: Math.max(0, Math.min(90, node.y)) };
+    const attachment = node.attachment;
+    if (attachment && !(
+      attachment.type === "link" && typeof attachment.url === "string" && /^https?:\/\//i.test(attachment.url) ||
+      attachment.type === "image" && typeof attachment.dataUrl === "string" && attachment.dataUrl.startsWith("data:image/")
+    )) throw new Error(t("invalidDiagram"));
+    return {
+      id: node.id,
+      title: node.title,
+      x: Math.max(0, Math.min(90, node.x)),
+      y: Math.max(0, Math.min(90, node.y)),
+      ...(attachment ? { attachment } : {})
+    };
   });
+  const nodeIds = new Set(nodes.map((node) => node.id));
+  const links = (document.links || []).map((link) => {
+    if (typeof link?.id !== "string" || !nodeIds.has(link.from) || !nodeIds.has(link.to) || link.from === link.to) {
+      throw new Error(t("invalidDiagram"));
+    }
+    return { id: link.id, from: link.from, to: link.to };
+  });
+  return { nodes, links };
 }
 
 function updateLineNumbers() {
@@ -803,18 +1105,81 @@ function confirmUnsavedChanges() {
   });
 }
 
-function showFileMenu() {
-  const actions = [
+let activeDropdown;
+
+function closeDropdownMenu() {
+  if (!activeDropdown) return;
+  activeDropdown.anchor.setAttribute("aria-expanded", "false");
+  activeDropdown.menu.remove();
+  activeDropdown = undefined;
+}
+
+function showDropdownMenu(anchor, title, actions) {
+  if (activeDropdown?.anchor === anchor) {
+    closeDropdownMenu();
+    return;
+  }
+  closeDropdownMenu();
+  const menu = document.createElement("div");
+  menu.className = "dropdown-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", title);
+  for (const action of actions) {
+    if (action.separator) {
+      const separator = document.createElement("div");
+      separator.className = "dropdown-separator";
+      separator.setAttribute("role", "separator");
+      menu.append(separator);
+      continue;
+    }
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "dropdown-menu-item";
+    item.setAttribute("role", "menuitem");
+    item.textContent = action.label;
+    item.addEventListener("click", async () => {
+      closeDropdownMenu();
+      await action.run();
+    });
+    menu.append(item);
+  }
+  document.body.append(menu);
+  const rect = anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.min(rect.bottom + 5, window.innerHeight - menu.offsetHeight - 4)}px`;
+  anchor.setAttribute("aria-expanded", "true");
+  activeDropdown = { anchor, menu };
+  menu.addEventListener("keydown", (event) => {
+    const items = [...menu.querySelectorAll('[role="menuitem"]')];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === "Escape") {
+      closeDropdownMenu();
+      anchor.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items.at(-1)?.focus();
+    }
+  });
+  menu.querySelector('[role="menuitem"]')?.focus();
+}
+
+function showFileMenu(anchor) {
+  showDropdownMenu(anchor, t("menuFile"), [
     { label: t("saveAction"), run: saveFile },
     { label: t("createFile"), run: newFile },
     { label: t("menuImport"), run: () => document.getElementById("import-file").click() },
     { label: t("openProject"), run: openProject },
     { label: t("menuClose"), run: closeActiveFile }
-  ];
-  showDialog(t("menuFile"), t("actionsTitle"), actions);
+  ]);
 }
 
-function showEditMenu() {
+function showEditMenu(anchor) {
   const editor = document.getElementById("code-editor");
   const replaceSelection = async (replacement, clipboardText) => {
     try {
@@ -826,7 +1191,7 @@ function showEditMenu() {
       notify(t("clipboardError"), "error");
     }
   };
-  showDialog(t("menuEdit"), t("actionsTitle"), [
+  showDropdownMenu(anchor, t("menuEdit"), [
     { label: t("undoAction"), run: () => { editor.focus(); editor.undo(); } },
     { label: t("redoAction"), run: () => { editor.focus(); editor.redo(); } },
     { label: t("cutAction"), run: () => replaceSelection("", editor.value.slice(editor.selectionStart, editor.selectionEnd)) },
@@ -847,9 +1212,9 @@ function showEditMenu() {
   ]);
 }
 
-function showSelectionMenu() {
+function showSelectionMenu(anchor) {
   const editor = document.getElementById("code-editor");
-  showDialog(t("menuSelection"), t("actionsTitle"), [
+  showDropdownMenu(anchor, t("menuSelection"), [
     { label: t("selectAllAction"), run: () => { editor.focus(); editor.select(); } },
     { label: t("selectLineAction"), run: () => {
       const start = editor.value.lastIndexOf("\n", editor.selectionStart - 1) + 1;
@@ -860,8 +1225,8 @@ function showSelectionMenu() {
   ]);
 }
 
-function showViewMenu() {
-  showDialog(t("menuView"), t("actionsTitle"), [
+function showViewMenu(anchor) {
+  showDropdownMenu(anchor, t("menuView"), [
     ["code", "viewCode"], ["3d", "view3d"], ["draw", "viewDraw"], ["diagram", "viewDiagram"], ["math", "viewMath"]
   ].map(([view, key]) => ({
     label: t(key),
@@ -870,6 +1235,35 @@ function showViewMenu() {
       renderView();
     }
   })));
+}
+
+function showGoMenu(anchor) {
+  showDropdownMenu(anchor, t("menuGo"), [
+    { label: t("goToLineAction"), run: goToLine },
+    { label: t("panelSearch"), run: openSearch }
+  ]);
+}
+
+function showRunMenu(anchor) {
+  showDropdownMenu(anchor, t("menuRun"), [
+    { label: t("checkAction"), run: compileJavaScript },
+    { label: t("runAction"), run: runJavaScript },
+    { label: t("debugStart"), run: startDebugging }
+  ]);
+}
+
+function showTerminalMenu(anchor) {
+  showDropdownMenu(anchor, t("menuTerminal"), [
+    { label: t("terminalTab"), run: openTerminal },
+    { label: t("outputTitle"), run: showOutput },
+    { label: t("terminalClose"), run: () => { document.getElementById("terminal-panel").hidden = true; } }
+  ]);
+}
+
+function showHelpMenu(anchor) {
+  showDropdownMenu(anchor, t("menuHelp"), [
+    { label: t("aboutAction"), run: showHelp }
+  ]);
 }
 
 async function goToLine() {
@@ -1051,38 +1445,16 @@ function showQuickActions() {
   ]);
 }
 
-async function openSearch() {
-  const query = await askText(t("panelSearch"), "", language === "ru" ? "Найти" : "Search");
-  if (!query) return;
-  const match = Object.keys(state.files).find((file) => file.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-  if (match) {
-    document.getElementById("sidebar").hidden = false;
-    await openFile(match);
-  } else notify(t("noResults"));
+function openSearch() {
+  openSidebarPanel("search", { focusSearch: true });
 }
 
 function showExtensions() {
-  const list = document.createElement("ul");
-  ["JavaScript · syntax check and run", "SVG · vector artwork", "3D · primitive scene", "Math · expression calculator"].forEach((item) => {
-    const entry = document.createElement("li");
-    entry.textContent = item;
-    list.append(entry);
-  });
-  showDialog(t("panelExtensions"), list, [{ label: language === "ru" ? "Понятно" : "Got it", run: () => {} }]);
+  openSidebarPanel("extensions");
 }
 
 function showSettings() {
-  const settings = document.createElement("div");
-  settings.className = "settings-list";
-  const languageLabel = document.createElement("p");
-  languageLabel.textContent = `${t("languageSetting")}: ${language === "ru" ? "Русский" : "English"}`;
-  const projectLabel = document.createElement("p");
-  projectLabel.textContent = `${t("projectInfo")}: ${projectName}`;
-  settings.append(languageLabel, projectLabel);
-  showDialog(t("panelSettings"), settings, [
-    { label: language === "ru" ? "English" : "Русский", run: toggleLanguage },
-    { label: t("openProject"), run: openProject }
-  ]);
+  openSidebarPanel("settings");
 }
 
 function toggleLanguage() {
@@ -1181,6 +1553,10 @@ function renderView() {
 }
 
 function renderAsset(panel) {
+  if (activeAsset?.type === "drafting") {
+    renderDrawing(panel);
+    return;
+  }
   const image = document.createElement("img");
   image.className = "asset-preview";
   image.alt = "";
@@ -1191,22 +1567,69 @@ function renderAsset(panel) {
 
 function render3d(panel) {
   const toolbar = document.createElement("div");
-  toolbar.className = "workspace-tools";
+  toolbar.className = "model-toolbar";
   toolbar.append(
     makeIconButton(t("addCube"), "◧", () => addPrimitive("cube")),
     makeIconButton(t("addSphere"), "●", () => addPrimitive("sphere")),
     makeIconButton(t("addPyramid"), "△", () => addPrimitive("pyramid")),
+    makeIconButton(t("modelDuplicate"), "⧉", duplicateSelected3d),
+    makeIconButton(t("modelDelete"), "⌫", deleteSelected3d),
+    makeIconButton(t("modelMove"), "↔", () => setTransformMode("translate")),
+    makeIconButton(t("modelRotate"), "⟳", () => setTransformMode("rotate")),
+    makeIconButton(t("modelScale"), "↗", () => setTransformMode("scale")),
     makeIconButton(t("importModelTitle"), "↥", () => document.getElementById("import-model").click()),
     makeIconButton(t("saveModelTitle"), "↓", saveModel)
   );
+  const inspector = document.createElement("aside");
+  inspector.className = "model-inspector";
+  inspector.innerHTML = `<h2>${t("modelProperties")}</h2><label>${t("modelObject")}<input class="model-object-name" type="text" maxlength="60"></label><label>${t("modelColor")}<input class="model-object-color" type="color" value="#b7b7b1"></label><div class="model-vector-fields">${["x", "y", "z"].map((axis) => `<label>${axis.toUpperCase()}<input type="number" step="0.1" data-model-axis="${axis}"></label>`).join("")}</div><div class="model-vector-fields model-scale-fields">${["x", "y", "z"].map((axis) => `<label>${t("modelScale")} ${axis.toUpperCase()}<input type="number" min="0.05" step="0.1" data-model-scale="${axis}"></label>`).join("")}</div><p class="model-inspector-hint">${t("modelHint")}</p>`;
   const stage = document.createElement("div");
   stage.className = "scene-stage webgl-stage";
   const canvas = document.createElement("canvas");
   canvas.className = "workspace-canvas";
   canvas.setAttribute("aria-label", t("modelCanvasTitle"));
-  stage.append(canvas);
+  canvas.tabIndex = 0;
+  stage.append(canvas, inspector);
   panel.append(toolbar, stage);
   initialize3d(canvas);
+  update3dInspector(inspector);
+  inspector.querySelector(".model-object-name").addEventListener("change", (event) => {
+    if (selected3d) selected3d.name = event.currentTarget.value.trim() || selected3d.name;
+  });
+  inspector.querySelector(".model-object-color").addEventListener("input", (event) => {
+    if (!selected3d) return;
+    selected3d.traverse((object) => {
+      if (!object.isMesh) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => material.color?.set(event.currentTarget.value));
+    });
+  });
+  inspector.querySelectorAll("[data-model-axis]").forEach((input) => input.addEventListener("change", () => {
+    if (selected3d) selected3d.position[input.dataset.modelAxis] = Number(input.value) || 0;
+  }));
+  inspector.querySelectorAll("[data-model-scale]").forEach((input) => input.addEventListener("change", () => {
+    if (selected3d) selected3d.scale[input.dataset.modelScale] = Math.max(0.05, Number(input.value) || 1);
+  }));
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas._snowfallPointerStart = { x: event.clientX, y: event.clientY };
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    const start = canvas._snowfallPointerStart;
+    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4 || transformControls3d?.dragging) return;
+    select3dObject(event, canvas, inspector);
+  });
+  canvas.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      duplicateSelected3d();
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      deleteSelected3d();
+    } else if (["g", "r", "s"].includes(event.key.toLowerCase())) {
+      setTransformMode(({ g: "translate", r: "rotate", s: "scale" })[event.key.toLowerCase()]);
+    }
+  });
 }
 
 function makeIconButton(label, icon, callback) {
@@ -1248,6 +1671,13 @@ function initialize3d(canvas) {
   controls3d.enableDamping = true;
   controls3d.target.set(0, 0.7, 0);
   controls3d.update();
+  transformControls3d = new TransformControls(camera3d, canvas);
+  transformControls3d.setMode("translate");
+  if (selected3d) transformControls3d.attach(selected3d);
+  transformControls3d.addEventListener("dragging-changed", (event) => {
+    if (controls3d) controls3d.enabled = !event.value;
+  });
+  scene3d.add(transformControls3d.getHelper());
   const resizeObserver = new ResizeObserver(() => {
     if (!canvas.isConnected) return;
     const { width, height } = canvas.getBoundingClientRect();
@@ -1260,6 +1690,7 @@ function initialize3d(canvas) {
   canvas._snowfallResizeObserver = resizeObserver;
   renderer3d.setAnimationLoop(() => {
     controls3d.update();
+    selectionHelper3d?.update();
     renderer3d.render(scene3d, camera3d);
   });
 }
@@ -1268,11 +1699,19 @@ function dispose3d() {
   if (!renderer3d) return;
   renderer3d.setAnimationLoop(null);
   controls3d?.dispose();
+  if (transformControls3d) {
+    scene3d?.remove(transformControls3d.getHelper());
+    transformControls3d.dispose();
+  }
+  selectionHelper3d?.geometry.dispose();
+  selectionHelper3d?.material.dispose();
+  selectionHelper3d = undefined;
   renderer3d.domElement._snowfallResizeObserver?.disconnect();
   renderer3d.dispose();
   renderer3d = undefined;
   camera3d = undefined;
   controls3d = undefined;
+  transformControls3d = undefined;
 }
 
 function addPrimitive(type) {
@@ -1290,10 +1729,107 @@ function addPrimitive(type) {
   mesh.receiveShadow = true;
   mesh.name = `${type}-${index + 1}`;
   modelRoot.add(mesh);
+  selected3d = mesh;
+  if (transformControls3d) transformControls3d.attach(mesh);
+  update3dInspector(document.querySelector(".model-inspector"));
+}
+
+function update3dInspector(inspector) {
+  if (!inspector) return;
+  const active = Boolean(selected3d);
+  inspector.classList.toggle("has-selection", active);
+  const name = inspector.querySelector(".model-object-name");
+  name.value = selected3d?.name || "";
+  name.disabled = !active;
+  const color = inspector.querySelector(".model-object-color");
+  color.disabled = !active;
+  if (selected3d) {
+    let material;
+    selected3d.traverse((object) => {
+      if (object.isMesh && !material) material = Array.isArray(object.material) ? object.material[0] : object.material;
+    });
+    if (material?.color) color.value = `#${material.color.getHexString()}`;
+  }
+  inspector.querySelectorAll("[data-model-axis]").forEach((input) => {
+    input.disabled = !active;
+    input.value = selected3d ? selected3d.position[input.dataset.modelAxis].toFixed(2) : "";
+  });
+  inspector.querySelectorAll("[data-model-scale]").forEach((input) => {
+    input.disabled = !active;
+    input.value = selected3d ? selected3d.scale[input.dataset.modelScale].toFixed(2) : "";
+  });
+}
+
+function setTransformMode(mode) {
+  if (!transformControls3d) return;
+  transformControls3d.setMode(mode);
+  if (selected3d) transformControls3d.attach(selected3d);
+}
+
+function select3dObject(event, canvas, inspector) {
+  if (!camera3d || !modelRoot || !transformControls3d) return;
+  const bounds = canvas.getBoundingClientRect();
+  const pointer = new THREE.Vector2(
+    ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+    -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(pointer, camera3d);
+  const [hit] = raycaster.intersectObjects(modelRoot.children, true);
+  selected3d = hit?.object?.isMesh ? hit.object : undefined;
+  transformControls3d.detach();
+  selectionHelper3d?.geometry.dispose();
+  selectionHelper3d?.material.dispose();
+  if (selectionHelper3d) scene3d.remove(selectionHelper3d);
+  selectionHelper3d = undefined;
+  if (selected3d) {
+    transformControls3d.attach(selected3d);
+    selectionHelper3d = new THREE.BoxHelper(selected3d, "#70706c");
+    scene3d.add(selectionHelper3d);
+  }
+  update3dInspector(inspector);
+}
+
+function duplicateSelected3d() {
+  if (!selected3d || !modelRoot) return;
+  const duplicate = selected3d.clone(true);
+  duplicate.traverse((object) => {
+    if (!object.isMesh) return;
+    object.geometry = object.geometry.clone();
+    object.material = Array.isArray(object.material)
+      ? object.material.map((material) => material.clone())
+      : object.material.clone();
+  });
+  duplicate.position.x += 1.25;
+  duplicate.name = `${selected3d.name}-copy`;
+  (selected3d.parent || modelRoot).add(duplicate);
+  selected3d = duplicate;
+  transformControls3d?.attach(duplicate);
+  update3dInspector(document.querySelector(".model-inspector"));
+}
+
+function deleteSelected3d() {
+  if (!selected3d) return;
+  transformControls3d?.detach();
+  selectionHelper3d?.geometry.dispose();
+  selectionHelper3d?.material.dispose();
+  if (selectionHelper3d) scene3d?.remove(selectionHelper3d);
+  selectionHelper3d = undefined;
+  selected3d.traverse((object) => {
+    if (!object.isMesh) return;
+    object.geometry.dispose();
+    if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+    else object.material.dispose();
+  });
+  selected3d.parent?.remove(selected3d);
+  selected3d = undefined;
+  update3dInspector(document.querySelector(".model-inspector"));
 }
 
 function clearModelRoot() {
   if (!modelRoot) return;
+  if (selected3d) transformControls3d?.detach();
+  selected3d = undefined;
   modelRoot.traverse((object) => {
     if (!object.isMesh) return;
     object.geometry.dispose();
@@ -1344,8 +1880,47 @@ function downloadFile(filename, blob) {
 }
 
 function renderDrawing(panel) {
+  const modeBar = document.createElement("div");
+  modeBar.className = "drawing-mode-bar";
+  const host = document.createElement("div");
+  host.className = "drawing-mode-host";
+  for (const [mode, label] of [["draft", "draftGOSTMode"], ["sketch", "draftSketchMode"]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `drawing-mode-tab${drawingMode === mode ? " active" : ""}`;
+    button.textContent = t(label);
+    button.setAttribute("aria-pressed", String(drawingMode === mode));
+    button.addEventListener("click", () => {
+      drawingMode = mode;
+      renderView();
+    });
+    modeBar.append(button);
+  }
+  panel.append(modeBar, host);
+  if (drawingMode === "draft") {
+    createDraftingWorkspace(host, {
+      document: state.drafting || createDrawingDocument(),
+      translate: t,
+      onChange: (drafting) => {
+        state.drafting = drafting;
+        persist();
+      },
+      onEditTitleBlock: editDraftTitleBlock,
+      onExport: exportDraftingFile
+    });
+    return;
+  }
+  renderSketch(host);
+}
+
+function renderSketch(panel) {
   const toolbar = document.createElement("div");
   toolbar.className = "workspace-tools";
+  const canvas = document.createElement("canvas");
+  canvas.className = "workspace-canvas sketch-canvas";
+  canvas.width = 1200;
+  canvas.height = 600;
+  canvas.setAttribute("aria-label", t("drawCanvasTitle"));
   toolbar.append(
     makeIconButton(t("clearCanvas"), "⌫", () => {
       state.drawing = null;
@@ -1356,13 +1931,7 @@ function renderDrawing(panel) {
     }),
     makeIconButton(t("saveDrawingTitle"), "↓", saveDrawing)
   );
-  panel.append(toolbar);
-  const canvas = document.createElement("canvas");
-  canvas.className = "workspace-canvas sketch-canvas";
-  canvas.width = 1200;
-  canvas.height = 600;
-  canvas.setAttribute("aria-label", t("drawCanvasTitle"));
-  panel.append(canvas);
+  panel.append(toolbar, canvas);
   const ctx = canvas.getContext("2d");
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
@@ -1391,6 +1960,82 @@ function renderDrawing(panel) {
   });
   canvas.addEventListener("pointerup", () => { drawing = false; currentStroke = undefined; persist(); });
   canvas.addEventListener("pointercancel", () => { drawing = false; currentStroke = undefined; persist(); });
+}
+
+function editDraftTitleBlock(current, save) {
+  const fields = [
+    ["designation", "draftDesignation"],
+    ["title", "draftTitle"],
+    ["organization", "draftOrganization"],
+    ["developer", "draftDeveloper"],
+    ["checker", "draftChecker"],
+    ["controller", "draftController"],
+    ["approver", "draftApprover"],
+    ["date", "draftDate"],
+    ["sheet", "draftSheet"],
+    ["sheets", "draftSheets"]
+  ];
+  const form = document.createElement("div");
+  form.className = "draft-title-fields";
+  const inputs = {};
+  for (const [key, labelKey] of fields) {
+    const label = document.createElement("label");
+    label.textContent = t(labelKey);
+    const input = document.createElement("input");
+    input.className = "dialog-input";
+    input.value = current[key] || "";
+    input.maxLength = key === "title" ? 120 : 60;
+    label.append(input);
+    form.append(label);
+    inputs[key] = input;
+  }
+  showDialog(t("draftTitleBlockEditor"), form, [{
+    label: t("saveAction"),
+    run: () => save(Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value.trim()])))
+  }]);
+  inputs.title.focus();
+}
+
+async function exportDraftingFile(kind, contents) {
+  if (kind === "text") {
+    return askText(t("draftTextPrompt"), "", t("saveAction"));
+  }
+  if (!["svg", "dxf", "save"].includes(kind)) return;
+  const enteredName = await askText(t("draftNamePrompt"), `drawing-${Date.now()}`, t("saveAction"));
+  if (!enteredName) return;
+  const filename = normalizeProjectPath(enteredName);
+  if (!filename || filename.includes("/") || /[<>:"|?*]/.test(filename)) {
+    notify(t("invalidPath"), "warning");
+    return;
+  }
+  const extension = kind === "dxf" ? "dxf" : "svg";
+  const filePath = `drawings/${filename}.${extension}`;
+  if (nativeApp) {
+    const sourcePath = `drawings/${filename}.snowfall.json`;
+    const paths = kind === "save" ? [filePath, sourcePath] : [filePath];
+    if (paths.some((path) => Object.hasOwn(state.files, path)) && !await askConfirm(t("replaceFile"))) return;
+    try {
+      await window.snowfall.saveFile(filePath, contents);
+      state.files[filePath] = contents;
+      if (kind === "save") {
+        const source = JSON.stringify(state.drafting, null, 2);
+        await window.snowfall.saveFile(sourcePath, source);
+        state.files[sourcePath] = source;
+      }
+      state.folders = [...new Set([...state.folders, "drawings"])];
+      persist();
+      renderTree();
+      notify(kind === "save" ? t("draftSaved") : t("draftExported"), "success");
+    } catch (error) {
+      notify(`${t("drawingSaveError")} ${error.message}`, "error");
+    }
+    return;
+  }
+  downloadFile(`${filename}.${extension}`, new Blob([contents], { type: extension === "dxf" ? "application/dxf" : "image/svg+xml" }));
+  if (kind === "save") {
+    downloadFile(`${filename}.snowfall.json`, new Blob([JSON.stringify(state.drafting, null, 2)], { type: "application/json" }));
+  }
+  notify(t("draftExported"), "success");
 }
 
 function drawStroke(context, points, width, height) {
@@ -1437,24 +2082,124 @@ function renderDiagram(panel) {
     const name = await askText(t("nodeName"), t("untitled"), t("addNode"));
     if (!name) return;
     const index = state.diagramNodes.length;
-    state.diagramNodes.push({
+    const newNode = {
       id: `${Date.now()}-${index}`,
       title: name,
       x: 8 + (index % 3) * 29,
       y: 12 + Math.floor(index / 3) * 24
-    });
+    };
+    state.diagramNodes.push(newNode);
+    selectedDiagramNodeId = newNode.id;
     persist();
     renderView();
   });
   const clear = makeIconButton(t("clearCanvas"), "⌫", async () => {
     if (!state.diagramNodes.length || !await askConfirm(t("clearDiagramConfirm"))) return;
     state.diagramNodes = [];
+    state.diagramLinks = [];
+    selectedDiagramNodeId = undefined;
     persist();
     renderView();
   });
-  toolbar.append(addNode, makeIconButton(t("saveDiagram"), "↓", saveDiagram), clear);
+  const connect = makeIconButton(t("diagramConnect"), "↗", () => {
+    diagramLinkMode = true;
+    diagramLinkStart = undefined;
+    notify(t("diagramConnectStart"));
+  });
+  toolbar.append(
+    addNode,
+    connect,
+    makeIconButton(t("diagramImage"), "▧", attachDiagramImage),
+    makeIconButton(t("diagramLink"), "↗", attachDiagramLink),
+    makeIconButton(t("diagramRemoveAttachment"), "×", removeDiagramAttachment),
+    makeIconButton(t("saveDiagram"), "↓", saveDiagram),
+    clear
+  );
+  const connections = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  connections.classList.add("diagram-connections");
+  connections.setAttribute("viewBox", "0 0 100 100");
+  connections.setAttribute("preserveAspectRatio", "none");
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  defs.innerHTML = `<marker id="diagram-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#777"/></marker>`;
+  connections.append(defs);
+  for (const link of state.diagramLinks) {
+    const from = state.diagramNodes.find((node) => node.id === link.from);
+    const to = state.diagramNodes.find((node) => node.id === link.to);
+    if (!from || !to) continue;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.classList.add("diagram-connection");
+    line.dataset.linkId = link.id;
+    line.setAttribute("x1", String(from.x + 5));
+    line.setAttribute("y1", String(from.y + 5));
+    line.setAttribute("x2", String(to.x + 5));
+    line.setAttribute("y2", String(to.y + 5));
+    line.setAttribute("marker-end", "url(#diagram-arrow)");
+    line.setAttribute("stroke", "#777");
+    line.setAttribute("stroke-width", "0.35");
+    line.addEventListener("contextmenu", async (event) => {
+      event.preventDefault();
+      if (!await askConfirm(t("deleteNode"))) return;
+      state.diagramLinks = state.diagramLinks.filter((entry) => entry.id !== link.id);
+      persist();
+      renderView();
+    });
+    connections.append(line);
+  }
+  board.append(connections);
   state.diagramNodes.forEach((data) => board.append(makeNode(data)));
   panel.append(toolbar, board);
+}
+
+function getSelectedDiagramNode() {
+  return state.diagramNodes.find((node) => node.id === selectedDiagramNodeId);
+}
+
+function attachDiagramImage() {
+  const node = getSelectedDiagramNode();
+  if (!node) return notify(t("diagramSelectNode"), "warning");
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/png,image/jpeg,image/gif,image/webp,image/svg+xml";
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) return notify(t("diagramImageTooLarge"), "warning");
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      if (typeof reader.result !== "string" || !reader.result.startsWith("data:image/")) return;
+      node.attachment = { type: "image", name: file.name, dataUrl: reader.result };
+      persist();
+      renderView();
+    });
+    reader.addEventListener("error", () => notify(t("fileReadError"), "error"));
+    reader.readAsDataURL(file);
+  });
+  input.click();
+}
+
+async function attachDiagramLink() {
+  const node = getSelectedDiagramNode();
+  if (!node) return notify(t("diagramSelectNode"), "warning");
+  const value = await askText(t("diagramLink"), node.attachment?.type === "link" ? node.attachment.url : "https://", t("saveAction"));
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol)) throw new Error(t("diagramInvalidLink"));
+    node.attachment = { type: "link", url: url.href };
+    persist();
+    renderView();
+  } catch (error) {
+    notify(error.message || t("diagramInvalidLink"), "error");
+  }
+}
+
+function removeDiagramAttachment() {
+  const node = getSelectedDiagramNode();
+  if (!node) return notify(t("diagramSelectNode"), "warning");
+  if (!node.attachment) return;
+  delete node.attachment;
+  persist();
+  renderView();
 }
 
 function makeNode(data) {
@@ -1463,7 +2208,33 @@ function makeNode(data) {
   node.type = "button";
   node.title = data.title;
   node.setAttribute("aria-label", `${t("editNode")}: ${data.title}`);
-  node.textContent = data.title;
+  node.classList.toggle("selected", selectedDiagramNodeId === data.id);
+  const label = document.createElement("span");
+  label.className = "diagram-node-label";
+  label.textContent = data.title;
+  node.append(label);
+  if (data.attachment?.type === "image") {
+    const image = document.createElement("img");
+    image.className = "diagram-node-attachment";
+    image.src = data.attachment.dataUrl;
+    image.alt = data.attachment.name || t("diagramImage");
+    node.append(image);
+  } else if (data.attachment?.type === "link") {
+    const linkLabel = document.createElement("span");
+    linkLabel.className = "diagram-node-attachment";
+    linkLabel.textContent = data.attachment.url;
+    linkLabel.title = data.attachment.url;
+    linkLabel.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      try {
+        if (nativeApp) await window.snowfall.openExternal(data.attachment.url);
+        else window.open(data.attachment.url, "_blank", "noopener,noreferrer");
+      } catch (error) {
+        notify(`${t("diagramInvalidLink")} ${error.message}`, "error");
+      }
+    });
+    node.append(linkLabel);
+  }
   node.style.left = `${data.x}%`;
   node.style.top = `${data.y}%`;
   let dragged = false;
@@ -1505,6 +2276,24 @@ function makeNode(data) {
   });
   node.addEventListener("click", async () => {
     if (suppressClick) return;
+    selectedDiagramNodeId = data.id;
+    if (diagramLinkMode) {
+      if (!diagramLinkStart) {
+        diagramLinkStart = data.id;
+        notify(t("diagramConnectFinish"));
+        return;
+      }
+      if (diagramLinkStart === data.id) return;
+      const alreadyConnected = state.diagramLinks.some((link) => link.from === diagramLinkStart && link.to === data.id);
+      if (!alreadyConnected) {
+        state.diagramLinks.push({ id: `link-${Date.now()}-${state.diagramLinks.length}`, from: diagramLinkStart, to: data.id });
+      }
+      diagramLinkMode = false;
+      diagramLinkStart = undefined;
+      persist();
+      renderView();
+      return;
+    }
     const input = document.createElement("input");
     input.className = "dialog-input";
     input.value = data.title;
@@ -1523,6 +2312,8 @@ function makeNode(data) {
         label: t("deleteNode"),
         run: () => {
           state.diagramNodes = state.diagramNodes.filter((item) => item.id !== data.id);
+          state.diagramLinks = state.diagramLinks.filter((link) => link.from !== data.id && link.to !== data.id);
+          if (selectedDiagramNodeId === data.id) selectedDiagramNodeId = undefined;
           persist();
           renderView();
         }
@@ -1547,7 +2338,7 @@ async function saveDiagram() {
   if (!cleanName || cleanName.includes("/")) return notify(t("invalidPath"), "warning");
   const filePath = `diagrams/${cleanName}.json`;
   if (Object.hasOwn(state.files, filePath) && !await askConfirm(t("replaceFile"))) return;
-  const contents = JSON.stringify({ version: 1, nodes: state.diagramNodes }, null, 2);
+  const contents = JSON.stringify({ version: 2, nodes: state.diagramNodes, links: state.diagramLinks }, null, 2);
   try {
     if (nativeApp) await window.snowfall.saveFile(filePath, contents);
     else downloadFile(`${cleanName}.json`, new Blob([contents], { type: "application/json" }));
@@ -1665,6 +2456,23 @@ document.getElementById("file-tree").addEventListener("click", (event) => {
     renderTree();
   }
 });
+document.getElementById("file-tree").addEventListener("contextmenu", (event) => {
+  const file = event.target.closest("[data-file]");
+  const folder = event.target.closest("[data-directory]");
+  if (file) showFileContextMenu(file.dataset.file, "file", event);
+  else if (folder) showFileContextMenu(folder.dataset.directory, "folder", event);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest(".file-context-menu")) document.querySelector(".file-context-menu")?.remove();
+  if (activeDropdown && !activeDropdown.menu.contains(event.target) &&
+      event.target !== activeDropdown.anchor && !event.target.closest(".menu-bar [data-menu]")) closeDropdownMenu();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    document.querySelector(".file-context-menu")?.remove();
+    closeDropdownMenu();
+  }
+});
 document.getElementById("new-file").addEventListener("click", newFile);
 document.getElementById("new-folder").addEventListener("click", newFolder);
 document.getElementById("open-project").addEventListener("click", openProject);
@@ -1678,18 +2486,30 @@ document.querySelectorAll("[data-window-action]").forEach((button) => {
   });
 });
 document.getElementById("language-toggle").addEventListener("click", toggleLanguage);
+document.getElementById("settings-language-toggle").addEventListener("click", toggleLanguage);
+document.getElementById("settings-open-project").addEventListener("click", openProject);
+document.getElementById("search-input").addEventListener("input", (event) => renderSearchResults(event.currentTarget.value));
+document.querySelectorAll("[data-theme-choice]").forEach((button) => {
+  button.addEventListener("click", () => {
+    activeTheme = button.dataset.themeChoice;
+    state.theme = activeTheme;
+    applyTheme();
+    persist();
+  });
+});
 document.querySelectorAll(".view-tab").forEach((tab) => tab.addEventListener("click", () => {
   activeView = tab.dataset.view;
   renderView();
 }));
-document.querySelectorAll(".activity-button").forEach((button) => {
+document.querySelectorAll(".activity-button[data-panel]").forEach((button) => {
   button.addEventListener("click", () => {
-    document.querySelectorAll(".activity-button").forEach((item) => item.classList.toggle("active", item === button));
-    const panel = button.dataset.panel;
-    if (panel === "explorer") document.getElementById("sidebar").hidden = !document.getElementById("sidebar").hidden;
-    else if (panel === "search") openSearch();
-    else if (panel === "extensions") showExtensions();
-    else if (button.classList.contains("settings-button")) showSettings();
+    const sidebar = document.getElementById("sidebar");
+    if (activePanel === button.dataset.panel && !sidebar.hidden) {
+      sidebar.hidden = true;
+      button.classList.remove("active");
+      return;
+    }
+    openSidebarPanel(button.dataset.panel, { focusSearch: button.dataset.panel === "search" });
   });
 });
 document.getElementById("import-file").addEventListener("change", (event) => {
@@ -1725,12 +2545,12 @@ document.querySelectorAll(".menu-bar [data-menu]").forEach((button) => {
       edit: showEditMenu,
       selection: showSelectionMenu,
       view: showViewMenu,
-      go: goToLine,
-      run: runJavaScript,
-      terminal: openTerminal,
-      help: showHelp
+      go: showGoMenu,
+      run: showRunMenu,
+      terminal: showTerminalMenu,
+      help: showHelpMenu
     };
-    actions[button.dataset.menu]?.();
+    actions[button.dataset.menu]?.(button);
   });
 });
 document.getElementById("terminal-form").addEventListener("submit", (event) => {

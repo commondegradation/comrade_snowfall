@@ -3,6 +3,9 @@ New mathematics IDE for devs.
 
 ## Comrade Snowfall
 
+Описание возможностей, целевой аудитории, первого запуска и подробное
+руководство находятся в [ABOUT.md](./ABOUT.md).
+
 Comrade Snowfall is a starter for a creative development environment: an IDE-inspired code editor alongside small workspaces for 3D primitives, sketching, diagrams, and math.
 
 ## Run as an Electron app
@@ -33,6 +36,7 @@ On first launch, Snowfall creates a starter project in `Documents/ComradeSnowfal
 - Node.js debugger with source breakpoints, continue/step controls, paused-line navigation, and local-variable inspection.
 - WebGL 3D modeling with GLB import/export; models are saved in `models/`.
 - Vector drawing export to individual SVG files in `drawings/`.
+- ESKD-inspired drafting workspace with A0–A4 sheets, title-block fields, layers, snap/orthogonal drawing, editable lines, polylines, rectangles, circles, arcs, dimensions and text, plus SVG and DXF export. This is a practical drafting starter, not a certified GOST-compliant CAD system; verify generated drawings against the current standards before formal use.
 - Freehand sketch canvas and editable diagrams saved as JSON in `diagrams/`.
 - Expression calculator with arithmetic, powers, constants, and common functions.
 - Electron runtime with context isolation and a restricted preload bridge; esbuild creates the renderer bundle locally as part of `npm start`.
