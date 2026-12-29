@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "check": "node --check app.js && node --check electron/main.cjs && node --check electron/preload.cjs"
+    "check": "node --check app.js && node --check math.mjs && node --check validation.mjs && node --check electron/main.cjs && node --check electron/preload.cjs",
+    "test": "node --test"
   },
   "devDependencies": {
     "electron": "^45.8.2"
@@ -16,6 +17,7 @@
     "electron@45.8.2": true
   },
   "dependencies": {
+    "acorn": "^8.19.2",
     "three": "^0.188.0"
   }
 }

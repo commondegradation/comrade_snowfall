@@ -1,10 +1,10 @@
 const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const vm = require("node:vm");
 
 let mainWindow;
 let projectRoot;
+let pendingProjectRoot;
 
 const starterFiles = {
   "src/main.js": `// Comrade Snowfall — творческая лаборатория
@@ -63,6 +63,23 @@ async function assertInsideProject(target, { allowMissing = false } = {}) {
   return realPath;
 }
 
+async function ensureProjectDirectory(directory) {
+  let ancestor = directory;
+  while (true) {
+    try {
+      await assertInsideProject(ancestor);
+      break;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      const parent = path.dirname(ancestor);
+      if (parent === ancestor) throw error;
+      ancestor = parent;
+    }
+  }
+  await fs.mkdir(directory, { recursive: true });
+  return assertInsideProject(directory);
+}
+
 async function listProjectEntries(directory = projectRoot, relativeDirectory = "") {
   const entries = await fs.readdir(directory, { withFileTypes: true });
   const files = [];
@@ -83,9 +100,9 @@ async function listProjectEntries(directory = projectRoot, relativeDirectory = "
   return { files, folders };
 }
 
-async function projectSnapshot() {
-  const entries = await listProjectEntries();
-  return { name: path.basename(projectRoot), ...entries };
+async function projectSnapshot(root = projectRoot) {
+  const entries = await listProjectEntries(root);
+  return { name: path.basename(root), ...entries };
 }
 
 async function initializeProject() {
@@ -111,7 +128,13 @@ function registerIpcHandlers() {
       properties: ["openDirectory"]
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    projectRoot = result.filePaths[0];
+    pendingProjectRoot = result.filePaths[0];
+    return projectSnapshot(pendingProjectRoot);
+  });
+  ipcMain.handle("project:select", async () => {
+    if (!pendingProjectRoot) throw new Error("Сначала выберите папку проекта.");
+    projectRoot = pendingProjectRoot;
+    pendingProjectRoot = undefined;
     return projectSnapshot();
   });
   ipcMain.handle("file:read", async (_event, filePath) => {
@@ -122,28 +145,31 @@ function registerIpcHandlers() {
   ipcMain.handle("file:save", async (_event, filePath, contents) => {
     if (typeof contents !== "string") throw new Error("Содержимое файла должно быть текстом.");
     const target = resolveProjectPath(filePath);
-    await assertInsideProject(path.dirname(target));
+    await ensureProjectDirectory(path.dirname(target));
     await assertInsideProject(target, { allowMissing: true });
     await fs.writeFile(target, contents, "utf8");
     return true;
   });
   ipcMain.handle("file:create", async (_event, filePath) => {
     const target = resolveProjectPath(filePath);
-    await assertInsideProject(path.dirname(target));
+    await ensureProjectDirectory(path.dirname(target));
+    await assertInsideProject(target, { allowMissing: true });
     await fs.writeFile(target, "", { flag: "wx" });
     return true;
   });
   ipcMain.handle("folder:create", async (_event, folderPath) => {
     const target = resolveProjectPath(folderPath);
-    await assertInsideProject(path.dirname(target));
+    await ensureProjectDirectory(path.dirname(target));
     await fs.mkdir(target);
+    await assertInsideProject(target);
     return true;
   });
   ipcMain.handle("file:compile", async (_event, filePath) => {
     const target = resolveProjectPath(filePath);
     await assertInsideProject(target);
     const source = await fs.readFile(target, "utf8");
-    new vm.Script(source, { filename: path.basename(target) });
+    const { validateSource } = await import("../validation.mjs");
+    validateSource(target, source);
     return true;
   });
   ipcMain.handle("drawing:save", async (_event, name, contents) => {

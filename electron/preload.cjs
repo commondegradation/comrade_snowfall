@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("snowfall", {
   getProject: () => ipcRenderer.invoke("project:get"),
   openProject: () => ipcRenderer.invoke("project:open"),
+  selectProject: () => ipcRenderer.invoke("project:select"),
   readFile: (filePath) => ipcRenderer.invoke("file:read", filePath),
   saveFile: (filePath, contents) => ipcRenderer.invoke("file:save", filePath, contents),
   createFile: (filePath) => ipcRenderer.invoke("file:create", filePath),

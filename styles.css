@@ -158,8 +158,9 @@ h1 { margin: 8px 0 5px; font: 400 21px var(--serif); letter-spacing: -.6px; }
 .scene-stage svg { width: min(100%, 360px); height: min(100%, 280px); overflow: visible; }
 .sketch-canvas { display: block; width: 100%; height: calc(100% - 65px); min-height: 200px; border: 1px solid #e6e5df; background: white; cursor: crosshair; touch-action: none; }
 .diagram-board { position: relative; min-height: 220px; height: calc(100% - 65px); border: 1px solid #e6e5df; overflow: auto; background-color: #f8f7f3; background-image: radial-gradient(#d5d4ce 1px, transparent 1px); background-size: 18px 18px; }
+.asset-preview { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: #fff; }
 .diagram-line { position: absolute; top: 50%; left: 23%; width: 48%; height: 1px; background: #aaa9a1; }
-.diagram-node { position: absolute; z-index: 1; min-width: 100px; padding: 12px 14px; border: 1px solid #d7d6cf; border-radius: 4px; background: white; box-shadow: 0 4px 12px #0000000a; color: #34342f; font: 10px var(--mono); }
+.diagram-node { position: absolute; z-index: 1; min-width: 100px; max-width: min(220px, 42%); padding: 12px 14px; border: 1px solid #d7d6cf; border-radius: 4px; background: white; box-shadow: 0 4px 12px #0000000a; color: #34342f; font: 10px var(--mono); overflow-wrap: anywhere; text-align: left; }
 .diagram-node small { display: block; margin-top: 5px; color: #88877f; font: 8px var(--sans); }
 .diagram-node.node-a { top: 34%; left: 8%; }.diagram-node.node-b { top: 34%; left: 41%; }.diagram-node.node-c { top: 34%; right: 7%; }
 .math-panel { max-width: 600px; margin: 4% auto; }
