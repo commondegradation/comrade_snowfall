@@ -29,12 +29,12 @@ jobs:
             arch: x64
             label: Windows x64
             asset: windows-x64
-          - os: macos-14
+          - os: ubuntu-latest
             platform: darwin
             arch: x64
             label: macOS Intel
             asset: macos-intel
-          - os: macos-14
+          - os: ubuntu-latest
             platform: darwin
             arch: arm64
             label: macOS Apple Silicon
@@ -74,12 +74,13 @@ jobs:
           $app = "release/Comrade Snowfall-win32-x64"
           Compress-Archive -Path "$app/*" -DestinationPath "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip"
 
-      - name: Archive macOS application
-        if: runner.os == 'macOS'
+      - name: Archive macOS application bundle
+        if: matrix.platform == 'darwin'
+        shell: bash
         run: |
-          ditto -c -k --sequesterRsrc --keepParent \
-            "release/Comrade Snowfall-darwin-${{ matrix.arch }}" \
-            "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip"
+          zip -r -y \
+            "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip" \
+            "release/Comrade Snowfall-darwin-${{ matrix.arch }}"
 
       - name: Create SHA-256 checksum
         shell: bash

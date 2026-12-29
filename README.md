@@ -20,7 +20,7 @@ Comrade Snowfall is a starter for a creative development environment: an IDE-ins
 
 ## Download
 
-Download a packaged desktop build from the [GitHub Releases](https://github.com/commondegradation/comrade_snowfall/releases) page. Release builds are provided for Linux, Windows, and macOS.
+Download a packaged desktop build from the [GitHub Releases](https://github.com/commondegradation/comrade_snowfall/releases) page. Release builds are provided for Linux, Windows, Intel Macs, and Apple Silicon Macs. macOS builds are not signed or notarized, so Gatekeeper may require you to approve the app before the first launch.
 
 ## Run as an Electron app
 
