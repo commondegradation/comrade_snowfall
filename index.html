@@ -8,6 +8,14 @@
     <title>Comrade Snowfall</title>
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./node_modules/three/build/three.module.js",
+          "three/addons/": "./node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div class="app-shell">
@@ -16,18 +24,18 @@
           <img src="./logo.svg" alt="" class="brand-logo">
         </div>
         <nav class="menu-bar" aria-label="Main menu">
-          <button data-menu="file" data-i18n="menuFile">Файл</button>
-          <button data-menu="edit" data-i18n="menuEdit">Правка</button>
-          <button data-menu="selection" data-i18n="menuSelection">Выделение</button>
-          <button data-menu="view" data-i18n="menuView">Вид</button>
-          <button data-menu="go" data-i18n="menuGo">Переход</button>
-          <button data-menu="run" data-i18n="menuRun">Запуск</button>
-          <button data-menu="terminal" data-i18n="menuTerminal">Терминал</button>
-          <button data-menu="help" data-i18n="menuHelp">Справка</button>
+          <button data-menu="file" data-i18n-title="menuFile" aria-label="File">▤</button>
+          <button data-menu="edit" data-i18n-title="menuEdit" aria-label="Edit">✎</button>
+          <button data-menu="selection" data-i18n-title="menuSelection" aria-label="Selection">▧</button>
+          <button data-menu="view" data-i18n-title="menuView" aria-label="View">◫</button>
+          <button data-menu="go" data-i18n-title="menuGo" aria-label="Go">↪</button>
+          <button data-menu="run" data-i18n-title="menuRun" aria-label="Run">▶</button>
+          <button data-menu="terminal" data-i18n-title="menuTerminal" aria-label="Output">⌁</button>
+          <button data-menu="help" data-i18n-title="menuHelp" aria-label="Help">?</button>
         </nav>
         <div class="titlebar-actions">
           <span class="project-name" id="window-project-name">ComradeSnowfall</span>
-          <button id="language-toggle" class="language-toggle" aria-label="Switch language">EN</button>
+          <button id="language-toggle" class="language-toggle" aria-label="Switch language" title="Switch language">文</button>
           <button class="window-control minimize" data-window-action="minimize" aria-label="Minimize">─</button>
           <button class="window-control maximize" data-window-action="maximize" aria-label="Maximize">□</button>
           <button class="window-control close" data-window-action="close" aria-label="Close">×</button>
@@ -109,11 +117,11 @@
               <p data-i18n="subheading">Код, геометрия и свободное творчество — в одном пространстве.</p>
             </div>
             <div class="view-switcher" role="tablist" aria-label="Workspace">
-              <button class="view-tab active" data-view="code" role="tab" aria-selected="true"><span>⌘</span><span data-i18n="viewCode">Код</span></button>
-              <button class="view-tab" data-view="3d" role="tab" aria-selected="false"><span>◈</span><span data-i18n="view3d">3D</span></button>
-              <button class="view-tab" data-view="draw" role="tab" aria-selected="false"><span>⌁</span><span data-i18n="viewDraw">Рисунок</span></button>
-              <button class="view-tab" data-view="diagram" role="tab" aria-selected="false"><span>⌬</span><span data-i18n="viewDiagram">Схема</span></button>
-              <button class="view-tab" data-view="math" role="tab" aria-selected="false"><span>∑</span><span data-i18n="viewMath">Математика</span></button>
+              <button class="view-tab active" data-view="code" role="tab" aria-selected="true" aria-label="Code" title="Code"><span>⌘</span></button>
+              <button class="view-tab" data-view="3d" role="tab" aria-selected="false" aria-label="3D" title="3D"><span>◈</span></button>
+              <button class="view-tab" data-view="draw" role="tab" aria-selected="false" aria-label="Drawing" title="Drawing"><span>⌁</span></button>
+              <button class="view-tab" data-view="diagram" role="tab" aria-selected="false" aria-label="Diagram" title="Diagram"><span>⌬</span></button>
+              <button class="view-tab" data-view="math" role="tab" aria-selected="false" aria-label="Math" title="Math"><span>∑</span></button>
             </div>
           </div>
 
@@ -143,12 +151,13 @@
       </div>
     </div>
     <input id="import-file" type="file" hidden>
+    <input id="import-model" type="file" accept=".glb" hidden>
     <dialog id="action-dialog" class="action-dialog">
       <form method="dialog">
         <button class="dialog-close" aria-label="Close dialog">×</button>
       </form>
       <div id="action-dialog-content"></div>
     </dialog>
-    <script src="./app.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>

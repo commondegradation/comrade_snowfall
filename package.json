@@ -14,5 +14,8 @@
   },
   "allowScripts": {
     "electron@45.8.2": true
+  },
+  "dependencies": {
+    "three": "^0.188.0"
   }
 }

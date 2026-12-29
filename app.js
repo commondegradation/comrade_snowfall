@@ -1,3 +1,8 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
 const STORAGE_KEY = "comrade-snowfall.workspace.v1";
 const starterFiles = {
   "src/main.js": `// Comrade Snowfall — творческая лаборатория
@@ -26,7 +31,7 @@ console.log("Добро пожаловать в Comrade Snowfall", drawSnowflake
   "private": true
 }`
 };
-const fileIcons = { "js": "JS", "mjs": "JS", "ts": "TS", "svg": "◇", "json": "{}", "md": "M", "html": "5", "css": "#", "txt": "T" };
+const fileIcons = { "js": "JS", "mjs": "JS", "ts": "TS", "svg": "◇", "glb": "◈", "gltf": "◈", "json": "{}", "md": "M", "html": "5", "css": "#", "txt": "T" };
 const translations = {
   ru: {
     menuFile: "Файл", menuEdit: "Правка", menuSelection: "Выделение", menuView: "Вид", menuGo: "Переход", menuRun: "Запуск", menuTerminal: "Терминал", menuHelp: "Справка",
@@ -57,7 +62,15 @@ const translations = {
     codeTitle: "Редактор кода", codeDescription: "Пишите JavaScript, сохраняйте файлы и проверяйте запуск.",
     menuImport: "Открыть файл…", menuClose: "Закрыть текущий файл", menuRunFile: "Запустить JavaScript", searchPrompt: "Поиск по файлам",
     fileType: "Файл", language: "Язык", unsupportedRun: "Для этого типа файла пока нет подключённого компилятора. JavaScript можно запускать прямо в браузере.",
-    resetDrawing: "Холст очищен.", resetScene: "Сцена обновлена.", nodeName: "Название блока:", untitled: "Новый блок"
+    resetDrawing: "Холст очищен.", resetScene: "Сцена обновлена.", nodeName: "Название блока:", untitled: "Новый блок",
+    saveDrawing: "Сохранить рисунок", saveModel: "Сохранить 3D-модель", importModel: "Импортировать 3D-модель",
+    modelSaved: "3D-модель сохранена отдельно.", drawingSaved: "Рисунок сохранён отдельно.", modelSaveError: "Не удалось сохранить модель:",
+    drawingSaveError: "Не удалось сохранить рисунок:", modelLoaded: "3D-модель загружена.", drawingName: "Имя рисунка:", modelName: "Имя модели:",
+    addCube: "Добавить куб", addSphere: "Добавить сферу", addPyramid: "Добавить пирамиду", addNodeIcon: "Добавить блок",
+    clearCanvas: "Очистить холст", drawTool: "Кисть", saveDrawingTitle: "Сохранить рисунок отдельно",
+    saveModelTitle: "Сохранить 3D-модель отдельно", importModelTitle: "Импортировать модель GLB", drawCanvasTitle: "Холст для рисования",
+    modelCanvasTitle: "3D-сцена — вращение мышью, масштаб колёсиком", empty3d: "Сначала добавьте объект.",
+    emptyDrawing: "Сначала нарисуйте что-нибудь.", nativeOnly: "Открытие сохранённых моделей доступно в приложении."
   },
   en: {
     menuFile: "File", menuEdit: "Edit", menuSelection: "Selection", menuView: "View", menuGo: "Go", menuRun: "Run", menuTerminal: "Terminal", menuHelp: "Help",
@@ -88,7 +101,15 @@ const translations = {
     codeTitle: "Code editor", codeDescription: "Write JavaScript, save files, and test your code.",
     menuImport: "Open file…", menuClose: "Close current file", menuRunFile: "Run JavaScript", searchPrompt: "Search files",
     fileType: "File", language: "Language", unsupportedRun: "No compiler is connected for this file type yet. JavaScript can run directly in the browser.",
-    resetDrawing: "Canvas cleared.", resetScene: "Scene refreshed.", nodeName: "Block name:", untitled: "New block"
+    resetDrawing: "Canvas cleared.", resetScene: "Scene refreshed.", nodeName: "Block name:", untitled: "New block",
+    saveDrawing: "Save drawing", saveModel: "Save 3D model", importModel: "Import 3D model",
+    modelSaved: "3D model saved separately.", drawingSaved: "Drawing saved separately.", modelSaveError: "Could not save model:",
+    drawingSaveError: "Could not save drawing:", modelLoaded: "3D model loaded.", drawingName: "Drawing name:", modelName: "Model name:",
+    addCube: "Add cube", addSphere: "Add sphere", addPyramid: "Add pyramid", addNodeIcon: "Add block",
+    clearCanvas: "Clear canvas", drawTool: "Brush", saveDrawingTitle: "Save drawing separately",
+    saveModelTitle: "Save 3D model separately", importModelTitle: "Import GLB model", drawCanvasTitle: "Drawing canvas",
+    modelCanvasTitle: "3D scene — drag to orbit, scroll to zoom", empty3d: "Add an object first.",
+    emptyDrawing: "Draw something first.", nativeOnly: "Opening saved models is available in the Electron app."
   }
 };
 
@@ -97,25 +118,40 @@ let activeView = "code";
 let language = state.language || "ru";
 let executionFrame;
 let executionTimer;
-let sceneShapes = ["cube", "sphere", "pyramid"];
 let projectName = "ComradeSnowfall";
 let collapsedFolders = new Set();
 let outputHistory = [];
-let currentDialogAction;
 const nativeApp = Boolean(window.snowfall);
+let drawingStrokes = [];
+let currentStroke;
+let renderer3d;
+let camera3d;
+let scene3d;
+let controls3d;
+let animationFrame3d;
+let modelRoot;
+const gltfLoader = new GLTFLoader();
+const gltfExporter = new GLTFExporter();
+drawingStrokes = state.drawingStrokes;
 
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    return { files: { ...starterFiles, ...(saved.files || {}) }, folders: saved.folders || [], language: saved.language || "ru", drawing: saved.drawing || null };
+    return {
+      files: { ...starterFiles, ...(saved.files || {}) },
+      folders: saved.folders || [],
+      language: saved.language || "ru",
+      drawing: saved.drawing || null,
+      drawingStrokes: Array.isArray(saved.drawingStrokes) ? saved.drawingStrokes : []
+    };
   } catch (error) {
     console.error("Could not read the saved workspace:", error);
-    return { files: { ...starterFiles }, folders: [], language: "ru", drawing: null };
+    return { files: { ...starterFiles }, folders: [], language: "ru", drawing: null, drawingStrokes: [] };
   }
 }
 
 function persist() {
-  const savedState = { language, drawing: state.drawing };
+  const savedState = { language, drawing: state.drawing, drawingStrokes };
   if (!nativeApp) Object.assign(savedState, { files: state.files, folders: state.folders });
   localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
 }
@@ -131,7 +167,11 @@ function applyLanguage() {
     if (value.includes("<br>")) el.innerHTML = value;
     else el.textContent = value;
   });
-  document.getElementById("language-toggle").textContent = language === "ru" ? "EN" : "RU";
+  document.getElementById("language-toggle").textContent = "文";
+  document.getElementById("language-toggle").title = language === "ru" ? "English" : "Русский";
+  document.querySelectorAll("[data-i18n-title]").forEach((button) => {
+    button.title = t(button.dataset.i18nTitle);
+  });
   document.getElementById("new-file").title = t("createFile");
   document.getElementById("new-folder").title = t("createFolder");
   document.getElementById("open-project").title = t("openProject");
@@ -255,6 +295,21 @@ function makeTreeItem(filePath, kind, selected, depth) {
 
 async function openFile(name) {
   if (!Object.hasOwn(state.files, name)) return;
+  if (extensionOf(name) === "glb") {
+    try {
+      if (state.activeFile && !document.getElementById("unsaved-indicator").hidden && !await askConfirm(t("closeUnsaved"))) return;
+      if (!nativeApp) throw new Error(t("nativeOnly"));
+      state.activeFile = undefined;
+      activeView = "3d";
+      renderView();
+      const bytes = await window.snowfall.readModel(name);
+      await loadModelBytes(bytes);
+      renderTree();
+    } catch (error) {
+      notify(`${t("fileReadError")} ${error.message}`, "error");
+    }
+    return;
+  }
   if (state.activeFile === name && document.getElementById("code-editor").dataset.loadedFile === name) {
     document.getElementById("code-editor").focus();
     return;
@@ -457,7 +512,7 @@ function showDialog(title, contents, actions = []) {
     button.className = "mode-action";
     button.textContent = label;
     button.addEventListener("click", () => {
-      dialog.close();
+      if (run.close !== false) dialog.close();
       run();
     });
     actionBar.append(button);
@@ -613,9 +668,10 @@ async function closeActiveFileAsync() {
 }
 
 async function resetActiveView() {
-  if (activeView === "3d") sceneShapes = ["cube", "sphere", "pyramid"];
+  if (activeView === "3d") clearModelRoot();
   if (activeView === "draw") {
     state.drawing = null;
+    drawingStrokes = [];
     persist();
   }
   if (activeView === "diagram" || activeView === "math") {
@@ -643,6 +699,7 @@ async function resetActiveView() {
 function renderView() {
   const editorPane = document.getElementById("editor-pane");
   const workbench = document.getElementById("workbench");
+  dispose3d();
   workbench.querySelector(".mode-panel")?.remove();
   document.querySelectorAll(".view-tab").forEach((tab) => {
     const selected = tab.dataset.view === activeView;
@@ -667,188 +724,298 @@ function renderView() {
   workbench.append(panel);
 }
 
-function addModeHeading(panel, title, description) {
-  const heading = document.createElement("h2");
-  heading.className = "mode-title";
-  heading.textContent = title;
-  const detail = document.createElement("p");
-  detail.className = "mode-description";
-  detail.textContent = description;
-  panel.append(heading, detail);
-}
-
 function render3d(panel) {
-  addModeHeading(panel, t("threeTitle"), t("threeDescription"));
   const toolbar = document.createElement("div");
-  toolbar.className = "mode-toolbar";
-  const actions = [
-    ["cube", "shapeCube"], ["sphere", "shapeSphere"], ["pyramid", "shapePyramid"]
-  ];
-  actions.forEach(([shape, label]) => {
-    const button = makeButton(t(label), () => { sceneShapes.push(shape); updateSceneCount(); });
-    toolbar.append(button);
-  });
-  const count = document.createElement("span");
-  count.className = "mode-description";
-  count.id = "scene-count";
-  count.textContent = `${t("shapeCount")} ${sceneShapes.length}`;
-  toolbar.append(count);
-  panel.append(toolbar);
+  toolbar.className = "workspace-tools";
+  toolbar.append(
+    makeIconButton(t("addCube"), "◧", () => addPrimitive("cube")),
+    makeIconButton(t("addSphere"), "●", () => addPrimitive("sphere")),
+    makeIconButton(t("addPyramid"), "△", () => addPrimitive("pyramid")),
+    makeIconButton(t("importModelTitle"), "↥", () => document.getElementById("import-model").click()),
+    makeIconButton(t("saveModelTitle"), "↓", saveModel)
+  );
   const stage = document.createElement("div");
-  stage.className = "scene-stage";
-  stage.innerHTML = renderSceneSvg();
-  panel.append(stage);
-  function updateSceneCount() {
-    count.textContent = `${t("shapeCount")} ${sceneShapes.length}`;
-    stage.innerHTML = renderSceneSvg();
-  }
+  stage.className = "scene-stage webgl-stage";
+  const canvas = document.createElement("canvas");
+  canvas.className = "workspace-canvas";
+  canvas.setAttribute("aria-label", t("modelCanvasTitle"));
+  stage.append(canvas);
+  panel.append(toolbar, stage);
+  initialize3d(canvas);
 }
 
-function renderSceneSvg() {
-  const shapes = sceneShapes.slice(-5);
-  const shapesSvg = shapes.map((shape, index) => {
-    const x = 70 + index * 63;
-    if (shape === "sphere") return `<circle cx="${x + 25}" cy="118" r="23" fill="url(#sphere)" stroke="#333" stroke-width="1"/>`;
-    if (shape === "pyramid") return `<path d="M${x} 138  ${x + 25} 83 ${x + 50} 138z" fill="#e1e0da" stroke="#333"/><path d="m${x + 25} 83 0 55m-25-0 25-16 25 16" fill="none" stroke="#777"/>`;
-    return `<path d="m${x} 111 25-14 25 14-25 14z" fill="#deddd7" stroke="#333"/><path d="M${x} 111v28l25 15v-29m25-14v28l-25 15" fill="#eee" stroke="#333"/><path d="m${x + 25} 97v28l25-14" fill="none" stroke="#999"/>`;
-  }).join("");
-  return `<svg viewBox="0 0 430 220" role="img" aria-label="Primitive 3D scene">
-    <defs><radialGradient id="sphere" cx="35%" cy="28%"><stop stop-color="#fff"/><stop offset="1" stop-color="#c5c4bd"/></radialGradient></defs>
-    <path d="M36 162h360" stroke="#aaa9a1" stroke-dasharray="3 5"/>${shapesSvg}
-  </svg>`;
-}
-
-function makeButton(label, callback) {
+function makeIconButton(label, icon, callback) {
   const button = document.createElement("button");
-  button.className = "mode-action";
-  button.textContent = label;
+  button.className = "workspace-tool";
+  button.type = "button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.textContent = icon;
   button.addEventListener("click", callback);
   return button;
 }
 
-function renderDrawing(panel) {
-  addModeHeading(panel, t("drawTitle"), t("drawHint"));
-  const toolbar = document.createElement("div");
-  toolbar.className = "mode-toolbar";
-  const clear = makeButton(t("clearDrawing"), () => {
-    state.drawing = null;
-    persist();
-    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
-    notify(t("resetDrawing"));
+function initialize3d(canvas) {
+  if (!scene3d) {
+    scene3d = new THREE.Scene();
+    scene3d.background = new THREE.Color("#f7f7f5");
+    scene3d.add(new THREE.HemisphereLight("#ffffff", "#777777", 2.2));
+    const keyLight = new THREE.DirectionalLight("#ffffff", 3);
+    keyLight.position.set(5, 8, 6);
+    scene3d.add(keyLight);
+    const fillLight = new THREE.DirectionalLight("#ffffff", 1.2);
+    fillLight.position.set(-5, 3, -4);
+    scene3d.add(fillLight);
+    const grid = new THREE.GridHelper(16, 32, "#c8c8c4", "#e0e0dc");
+    grid.position.y = -0.02;
+    scene3d.add(grid);
+    modelRoot = new THREE.Group();
+    scene3d.add(modelRoot);
+  }
+  camera3d = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+  camera3d.position.set(5, 4, 7);
+  renderer3d = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer3d.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer3d.outputColorSpace = THREE.SRGBColorSpace;
+  renderer3d.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer3d.toneMappingExposure = 1.15;
+  controls3d = new OrbitControls(camera3d, canvas);
+  controls3d.enableDamping = true;
+  controls3d.target.set(0, 0.7, 0);
+  controls3d.update();
+  const resizeObserver = new ResizeObserver(() => {
+    if (!canvas.isConnected) return;
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    renderer3d.setSize(width, height, false);
+    camera3d.aspect = width / height;
+    camera3d.updateProjectionMatrix();
   });
-  toolbar.append(clear);
+  resizeObserver.observe(canvas.parentElement);
+  canvas._snowfallResizeObserver = resizeObserver;
+  renderer3d.setAnimationLoop(() => {
+    controls3d.update();
+    renderer3d.render(scene3d, camera3d);
+  });
+}
+
+function dispose3d() {
+  if (!renderer3d) return;
+  renderer3d.setAnimationLoop(null);
+  controls3d?.dispose();
+  renderer3d.domElement._snowfallResizeObserver?.disconnect();
+  renderer3d.dispose();
+  renderer3d = undefined;
+  camera3d = undefined;
+  controls3d = undefined;
+}
+
+function addPrimitive(type) {
+  if (!modelRoot) modelRoot = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({ color: "#b7b7b1", roughness: 0.42, metalness: 0.08 });
+  let geometry;
+  if (type === "sphere") geometry = new THREE.SphereGeometry(0.7, 48, 32);
+  else if (type === "pyramid") geometry = new THREE.ConeGeometry(0.8, 1.35, 4, 1);
+  else geometry = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+  const mesh = new THREE.Mesh(geometry, material);
+  const index = modelRoot.children.length;
+  mesh.position.set((index % 4) * 1.7 - 2.55, type === "sphere" ? 0.72 : 0.62, Math.floor(index / 4) * 1.7 - 0.85);
+  if (type === "pyramid") mesh.rotation.y = Math.PI / 4;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = `${type}-${index + 1}`;
+  modelRoot.add(mesh);
+}
+
+function clearModelRoot() {
+  if (!modelRoot) return;
+  modelRoot.traverse((object) => {
+    if (!object.isMesh) return;
+    object.geometry.dispose();
+    if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+    else object.material.dispose();
+  });
+  modelRoot.clear();
+}
+
+async function saveModel() {
+  if (!modelRoot?.children.length) return notify(t("empty3d"), "warning");
+  const name = await askText(t("modelName"), `model-${Date.now()}`, t("saveAction"));
+  if (!name) return;
+  try {
+    const result = await gltfExporter.parseAsync(modelRoot, { binary: true });
+    const bytes = new Uint8Array(result);
+    if (nativeApp) {
+      const savedPath = await window.snowfall.saveModel(name, bytes);
+      state.files[savedPath] = "";
+      state.folders = [...new Set([...state.folders, "models"])];
+      renderTree();
+    } else {
+      downloadFile(`${name}.glb`, new Blob([bytes], { type: "model/gltf-binary" }));
+    }
+    notify(t("modelSaved"), "success");
+  } catch (error) {
+    notify(`${t("modelSaveError")} ${error.message}`, "error");
+  }
+}
+
+async function loadModelBytes(bytes) {
+  if (scene3d && modelRoot) scene3d.remove(modelRoot);
+  clearModelRoot();
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const gltf = await gltfLoader.parseAsync(buffer, "");
+  modelRoot = gltf.scene;
+  if (scene3d) scene3d.add(modelRoot);
+  if (activeView === "3d") renderView();
+}
+
+function downloadFile(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function renderDrawing(panel) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "workspace-tools";
+  toolbar.append(
+    makeIconButton(t("clearCanvas"), "⌫", () => {
+      state.drawing = null;
+      drawingStrokes = [];
+      persist();
+      canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+      notify(t("resetDrawing"));
+    }),
+    makeIconButton(t("saveDrawingTitle"), "↓", saveDrawing)
+  );
   panel.append(toolbar);
   const canvas = document.createElement("canvas");
-  canvas.className = "sketch-canvas";
+  canvas.className = "workspace-canvas sketch-canvas";
   canvas.width = 1200;
   canvas.height = 600;
+  canvas.setAttribute("aria-label", t("drawCanvasTitle"));
   panel.append(canvas);
   const ctx = canvas.getContext("2d");
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  if (state.drawing) {
-    const image = new Image();
-    image.onload = () => ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    image.src = state.drawing;
-  }
+  ctx.strokeStyle = "#252522";
+  drawingStrokes.forEach((stroke) => drawStroke(ctx, stroke, canvas.width, canvas.height));
   let drawing = false;
-  let dirty = false;
-  let lastSave = 0;
   const point = (event) => {
     const bounds = canvas.getBoundingClientRect();
-    return { x: (event.clientX - bounds.left) * canvas.width / bounds.width, y: (event.clientY - bounds.top) * canvas.height / bounds.height };
+    return {
+      x: (event.clientX - bounds.left) * canvas.width / bounds.width,
+      y: (event.clientY - bounds.top) * canvas.height / bounds.height
+    };
   };
   canvas.addEventListener("pointerdown", (event) => {
     drawing = true;
-    dirty = true;
-    const p = point(event);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
+    currentStroke = [point(event)];
+    drawingStrokes.push(currentStroke);
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!drawing) return;
     const p = point(event);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    currentStroke.push(p);
+    drawStroke(ctx, currentStroke, canvas.width, canvas.height);
   });
-  canvas.addEventListener("pointerup", () => { drawing = false; saveDrawing(); });
-  canvas.addEventListener("pointercancel", () => { drawing = false; saveDrawing(); });
-  function saveDrawing() {
-    if (!dirty) return;
-    try {
-      state.drawing = canvas.toDataURL("image/png");
-      persist();
-      lastSave = Date.now();
-      dirty = false;
-    } catch (error) {
-      console.error("Could not save the drawing:", error);
-      if (Date.now() - lastSave > 2000) notify("Не удалось сохранить рисунок.");
+  canvas.addEventListener("pointerup", () => { drawing = false; currentStroke = undefined; persist(); });
+  canvas.addEventListener("pointercancel", () => { drawing = false; currentStroke = undefined; persist(); });
+}
+
+function drawStroke(context, points, width, height) {
+  if (!points.length) return;
+  context.beginPath();
+  context.moveTo(points[0].x / 1200 * width, points[0].y / 600 * height);
+  for (const point of points.slice(1)) context.lineTo(point.x / 1200 * width, point.y / 600 * height);
+  context.stroke();
+}
+
+async function saveDrawing() {
+  if (!drawingStrokes.length) return notify(t("emptyDrawing"), "warning");
+  const name = await askText(t("drawingName"), `drawing-${Date.now()}`, t("saveAction"));
+  if (!name) return;
+  const paths = drawingStrokes.map((stroke) => {
+    const [first, ...rest] = stroke;
+    if (!first) return "";
+    const commands = [`M ${first.x.toFixed(2)} ${first.y.toFixed(2)}`];
+    rest.forEach((point) => commands.push(`L ${point.x.toFixed(2)} ${point.y.toFixed(2)}`));
+    return `<path d="${commands.join(" ")}" fill="none" stroke="#252522" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600">${paths}</svg>`;
+  try {
+    if (nativeApp) {
+      const savedPath = await window.snowfall.saveDrawing(name, svg);
+      state.files[savedPath] = svg;
+      state.folders = [...new Set([...state.folders, "drawings"])];
+      renderTree();
+    } else {
+      downloadFile(`${name}.svg`, new Blob([svg], { type: "image/svg+xml" }));
     }
+    notify(t("drawingSaved"), "success");
+  } catch (error) {
+    notify(`${t("drawingSaveError")} ${error.message}`, "error");
   }
 }
 
 function renderDiagram(panel) {
-  addModeHeading(panel, t("diagramTitle"), t("diagramDescription"));
   const toolbar = document.createElement("div");
-  toolbar.className = "mode-toolbar";
+  toolbar.className = "workspace-tools";
   const board = document.createElement("div");
   board.className = "diagram-board";
-  const line = document.createElement("div");
-  line.className = "diagram-line";
-  board.append(line);
-  [["node-a", "Вход", "Начало"], ["node-b", "Идея", "Процесс"], ["node-c", "Результат", "Выход"]].forEach((data) => board.append(makeNode(...data)));
-  toolbar.append(makeButton(t("addNode"), async () => {
+  const addNode = makeIconButton(t("addNodeIcon"), "＋", async () => {
     const name = await askText(t("nodeName"), t("untitled"), t("addNode"));
-    if (name) board.append(makeNode("node-extra", name, language === "ru" ? "Блок" : "Block"));
-  }));
+    if (name) board.append(makeNode(name));
+  });
+  toolbar.append(addNode);
   panel.append(toolbar, board);
 }
 
-function makeNode(position, title, subtitle) {
+function makeNode(title) {
   const node = document.createElement("button");
-  node.className = `diagram-node ${position}`;
-  node.innerHTML = `<span></span><small></small>`;
-  node.querySelector("span").textContent = title;
-  node.querySelector("small").textContent = subtitle;
+  node.className = "diagram-node";
+  node.type = "button";
+  node.title = title;
+  node.setAttribute("aria-label", title);
+  node.textContent = "◇";
   node.addEventListener("click", async () => {
-    const name = await askText(t("nodeName"), node.querySelector("span").textContent, t("saveAction"));
-    if (name) node.querySelector("span").textContent = name;
+    const name = await askText(t("nodeName"), node.title, t("saveAction"));
+    if (name) {
+      node.title = name;
+      node.setAttribute("aria-label", name);
+    }
   });
   return node;
 }
 
 function renderMath(panel) {
-  addModeHeading(panel, t("mathTitle"), "");
-  const calc = document.createElement("div");
-  calc.className = "math-panel";
+  const toolbar = document.createElement("div");
+  toolbar.className = "workspace-tools";
+  toolbar.append(makeIconButton(t("calculate"), "∑", openCalculator));
+  panel.append(toolbar);
+}
+
+function openCalculator() {
   const display = document.createElement("div");
   display.className = "math-display";
   const label = document.createElement("label");
   label.textContent = t("calcLabel");
   label.htmlFor = "math-expression";
-  const row = document.createElement("div");
-  row.className = "math-input-row";
   const input = document.createElement("input");
   input.id = "math-expression";
   input.className = "math-input";
   input.value = "sqrt(144) + sin(pi / 2) * 3";
   input.autocomplete = "off";
-  const calculate = makeButton(t("calculate"), calculateValue);
   const result = document.createElement("div");
   result.className = "math-result";
   result.setAttribute("aria-live", "polite");
-  result.textContent = "15";
-  const hint = document.createElement("p");
-  hint.className = "math-hint";
-  hint.textContent = t("calcHint");
-  row.append(input, calculate);
-  display.append(label, row, result, hint);
-  calc.append(display);
-  panel.append(calc);
-  input.addEventListener("keydown", (event) => { if (event.key === "Enter") calculateValue(); });
-  function calculateValue() {
+  display.append(label, input, result);
+  const calculate = () => {
     try {
       const value = evaluateExpression(input.value);
       if (!Number.isFinite(value)) throw new Error("Result is not finite");
@@ -858,7 +1025,11 @@ function renderMath(panel) {
       result.textContent = t("calcError");
       result.style.color = "#a4473d";
     }
-  }
+  };
+  calculate.close = false;
+  showDialog(t("calculate"), display, [{ label: t("calculate"), run: calculate }]);
+  input.addEventListener("keydown", (event) => { if (event.key === "Enter") calculate(); });
+  input.focus();
 }
 
 function evaluateExpression(source) {
@@ -1007,6 +1178,26 @@ document.querySelectorAll(".activity-button").forEach((button) => {
 });
 document.getElementById("import-file").addEventListener("change", (event) => {
   importFile(event.target.files[0]);
+  event.target.value = "";
+});
+document.getElementById("import-model").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    try {
+      const buffer = await file.arrayBuffer();
+      activeView = "3d";
+      state.activeFile = undefined;
+      renderView();
+      const gltf = await gltfLoader.parseAsync(buffer, "");
+      if (scene3d && modelRoot) scene3d.remove(modelRoot);
+      clearModelRoot();
+      modelRoot = gltf.scene;
+      scene3d.add(modelRoot);
+      renderView();
+    } catch (error) {
+      notify(`${t("modelSaveError")} ${error.message}`, "error");
+    }
+  }
   event.target.value = "";
 });
 document.getElementById("more-actions").addEventListener("click", showQuickActions);

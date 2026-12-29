@@ -8,5 +8,8 @@ contextBridge.exposeInMainWorld("snowfall", {
   createFile: (filePath) => ipcRenderer.invoke("file:create", filePath),
   createFolder: (folderPath) => ipcRenderer.invoke("folder:create", folderPath),
   compileFile: (filePath) => ipcRenderer.invoke("file:compile", filePath),
+  saveDrawing: (name, contents) => ipcRenderer.invoke("drawing:save", name, contents),
+  saveModel: (name, contents) => ipcRenderer.invoke("model:save", name, contents),
+  readModel: (filePath) => ipcRenderer.invoke("model:read", filePath),
   controlWindow: (action) => ipcRenderer.invoke("window:control", action)
 });

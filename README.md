@@ -21,7 +21,9 @@ On first launch, Snowfall creates a starter project in `Documents/ComradeSnowfal
 - Russian and English UI.
 - File explorer with native project-folder access, create/open/import, and filesystem saves.
 - JavaScript syntax check and execution in a sandboxed renderer frame.
-- Lightweight SVG primitive scene, freehand sketch canvas, flow diagram, and expression calculator.
+- WebGL 3D modeling with GLB import/export; models are saved in `models/`.
+- Vector drawing export to individual SVG files in `drawings/`.
+- Freehand sketch canvas, flow diagram, and expression calculator.
 - Electron runtime with context isolation and a restricted preload bridge; no bundler is required.
 
 This is an early Electron starter rather than a full production IDE: JavaScript is the only connected compiler, the 3D scene uses lightweight SVG primitives, and language preferences and sketches are stored in the application's browser profile. The optional Google Fonts stylesheet requires an internet connection; system font fallbacks are included.

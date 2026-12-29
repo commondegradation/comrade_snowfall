@@ -3,8 +3,6 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const vm = require("node:vm");
 
-app.disableHardwareAcceleration();
-
 let mainWindow;
 let projectRoot;
 
@@ -147,6 +145,34 @@ function registerIpcHandlers() {
     const source = await fs.readFile(target, "utf8");
     new vm.Script(source, { filename: path.basename(target) });
     return true;
+  });
+  ipcMain.handle("drawing:save", async (_event, name, contents) => {
+    if (typeof name !== "string" || !/^[\p{L}\p{N}_-]{1,60}$/u.test(name) || typeof contents !== "string" || !contents.startsWith("<svg")) {
+      throw new Error("Недопустимый формат рисунка.");
+    }
+    const directory = resolveProjectPath("drawings");
+    await fs.mkdir(directory, { recursive: true });
+    const target = resolveProjectPath(path.posix.join("drawings", `${name}.svg`));
+    await assertInsideProject(target, { allowMissing: true });
+    await fs.writeFile(target, contents, { flag: "wx" });
+    return `drawings/${name}.svg`;
+  });
+  ipcMain.handle("model:save", async (_event, name, contents) => {
+    if (typeof name !== "string" || !/^[\p{L}\p{N}_-]{1,60}$/u.test(name) || !(contents instanceof Uint8Array) || contents.byteLength < 20) {
+      throw new Error("Недопустимый формат 3D-модели.");
+    }
+    const directory = resolveProjectPath("models");
+    await fs.mkdir(directory, { recursive: true });
+    const target = resolveProjectPath(path.posix.join("models", `${name}.glb`));
+    await assertInsideProject(target, { allowMissing: true });
+    await fs.writeFile(target, Buffer.from(contents), { flag: "wx" });
+    return `models/${name}.glb`;
+  });
+  ipcMain.handle("model:read", async (_event, filePath) => {
+    const target = resolveProjectPath(filePath);
+    if (path.extname(target).toLowerCase() !== ".glb") throw new Error("Поддерживаются только модели GLB.");
+    await assertInsideProject(target);
+    return new Uint8Array(await fs.readFile(target));
   });
   ipcMain.handle("window:control", (_event, action) => {
     if (!mainWindow) return;
