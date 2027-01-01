@@ -6,8 +6,9 @@ const path = require("node:path");
 const { LocalAiAgent } = require("../electron/local-agent.cjs");
 
 async function createAgent(t) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "snowfall-agent-"));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), "snowfall-agent-"));
+  const root = await fs.realpath(temporaryRoot);
+  t.after(() => fs.rm(temporaryRoot, { recursive: true, force: true }));
   const events = [];
   const resolveProjectPath = (input, { allowRoot = false } = {}) => {
     if (typeof input !== "string" || input.includes("\0")) throw new Error("Invalid project path.");
