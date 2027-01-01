@@ -4,6 +4,7 @@ const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 const WebSocket = require("ws");
 const { pathToFileURL } = require("node:url");
+const { LocalAiAgent } = require("./local-agent.cjs");
 
 let mainWindow;
 let projectRoot;
@@ -12,6 +13,7 @@ let terminalCwd;
 let nextProcessId = 1;
 const processes = new Map();
 let debugSession;
+let localAiAgent;
 
 const starterFiles = {
   "src/main.js": `// Comrade Snowfall — творческая лаборатория
@@ -541,6 +543,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle("project:select", async () => {
     if (!pendingProjectRoot) throw new Error("Сначала выберите папку проекта.");
+    if (localAiAgent?.isBusy) throw new Error("Остановите локального агента перед переключением проекта.");
     projectRoot = pendingProjectRoot;
     pendingProjectRoot = undefined;
     terminalCwd = projectRoot;
@@ -680,6 +683,40 @@ function registerIpcHandlers() {
     await assertInsideProject(target);
     return new Uint8Array(await fs.readFile(target));
   });
+  ipcMain.handle("ai:select-model", async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "Выберите локальную GGUF-модель",
+      properties: ["openFile"],
+      filters: [{ name: "GGUF model", extensions: ["gguf"] }]
+    });
+    if (result.canceled || !result.filePaths[0]) return { canceled: true };
+    const modelPath = result.filePaths[0];
+    if (path.extname(modelPath).toLowerCase() !== ".gguf") throw new Error("Выберите файл модели с расширением .gguf.");
+    localAiAgent ||= new LocalAiAgent({
+      resolveProjectPath,
+      assertInsideProject,
+      ensureProjectDirectory,
+      projectSnapshot: () => projectSnapshot(),
+      emit: (payload) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("ai:event", payload);
+      }
+    });
+    return localAiAgent.load(modelPath);
+  });
+  ipcMain.handle("ai:prompt", async (_event, message, workspace) => {
+    if (!localAiAgent) throw new Error("Сначала выберите GGUF-модель.");
+    return localAiAgent.prompt(message, workspace);
+  });
+  ipcMain.handle("ai:stop", () => localAiAgent?.stop() || false);
+  ipcMain.handle("ai:apply-change", async (_event, proposalId) => {
+    if (!localAiAgent) throw new Error("Локальный агент не запущен.");
+    return localAiAgent.applyFileChange(proposalId);
+  });
+  ipcMain.handle("ai:resolve-workspace-change", (_event, proposalId) => {
+    if (!localAiAgent) throw new Error("Локальный агент не запущен.");
+    return localAiAgent.resolveWorkspaceProposal(proposalId);
+  });
+  ipcMain.handle("ai:reject-change", (_event, proposalId) => localAiAgent?.rejectProposal(proposalId) || false);
   ipcMain.handle("window:control", (_event, action) => {
     if (!mainWindow) return;
     if (action === "minimize") mainWindow.minimize();
@@ -695,7 +732,7 @@ function createWindow() {
     minWidth: 850,
     minHeight: 600,
     frame: false,
-    backgroundColor: "#111111",
+    backgroundColor: "#f5e9d6",
     title: "Comrade Snowfall",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -726,6 +763,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("window-all-closed", () => {
+  localAiAgent?.unload().catch((error) => console.error("Could not release the local model:", error));
   for (const child of processes.values()) stopTrackedProcess(child);
   if (process.platform !== "darwin") app.quit();
 });

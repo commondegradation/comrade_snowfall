@@ -2,15 +2,13 @@ name: Build desktop releases
 
 on:
   push:
-    branches: [main]
-    paths:
-      - .github/workflows/release-desktop.yml
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       release_tag:
         description: Existing GitHub release tag to upload builds to
         required: true
-        default: v0.1.0
+        default: v0.2.0
         type: string
 
 permissions:
@@ -24,17 +22,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-latest
+            platform: linux
+            arch: x64
+            label: Linux x64
+            asset: linux-x64
           - os: windows-latest
             platform: win32
             arch: x64
             label: Windows x64
             asset: windows-x64
-          - os: ubuntu-latest
+          - os: macos-15-intel
             platform: darwin
             arch: x64
             label: macOS Intel
             asset: macos-intel
-          - os: ubuntu-latest
+          - os: macos-15
             platform: darwin
             arch: arm64
             label: macOS Apple Silicon
@@ -50,11 +53,21 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Resolve release version
+        id: release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: node -e 'require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, `version=${process.env.RELEASE_TAG.replace(/^v/, "")}\n`)'
+
       - name: Install dependencies and build the app
         run: |
           npm ci
           npm run build
           npm test
+
+      - name: Compile local inference backend
+        run: node --input-type=module -e "import { getLlama } from 'node-llama-cpp'; const llama = await getLlama(); console.log('llama.cpp backend ready:', Boolean(llama));"
 
       - name: Package Electron application
         run: >-
@@ -65,37 +78,45 @@ jobs:
           --overwrite
           --asar
           --executable-name=comrade-snowfall
-          --app-version=0.1.0
+          --app-version=${{ steps.release.outputs.version }}
 
       - name: Archive Windows application
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $app = "release/Comrade Snowfall-win32-x64"
-          Compress-Archive -Path "$app/*" -DestinationPath "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip"
+          Compress-Archive -Path "$app/*" -DestinationPath "release/ComradeSnowfall-${{ steps.release.outputs.version }}-${{ matrix.asset }}.zip"
+
+      - name: Archive Linux application
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          tar -czf \
+            "release/ComradeSnowfall-${{ steps.release.outputs.version }}-${{ matrix.asset }}.tar.gz" \
+            -C release "Comrade Snowfall-linux-x64"
 
       - name: Archive macOS application bundle
         if: matrix.platform == 'darwin'
         shell: bash
         run: |
           zip -r -y \
-            "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip" \
+            "release/ComradeSnowfall-${{ steps.release.outputs.version }}-${{ matrix.asset }}.zip" \
             "release/Comrade Snowfall-darwin-${{ matrix.arch }}"
 
       - name: Create SHA-256 checksum
         shell: bash
         run: |
           node -e 'const fs=require("node:fs");const crypto=require("node:crypto");const file=process.argv[1];const hash=crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");fs.writeFileSync(`${file}.sha256`,`${hash}  ${file.split(/[\\/]/).pop()}\n`)' \
-            "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip"
+            "release/ComradeSnowfall-${{ steps.release.outputs.version }}-${{ matrix.asset }}.${{ matrix.platform == 'linux' && 'tar.gz' || 'zip' }}"
 
       - name: Upload assets to GitHub release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0' }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           gh release upload "$RELEASE_TAG" \
-            "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip" \
-            "release/ComradeSnowfall-0.1.0-${{ matrix.asset }}.zip.sha256" \
+            "release/ComradeSnowfall-${{ steps.release.outputs.version }}-${{ matrix.asset }}.${{ matrix.platform == 'linux' && 'tar.gz' || 'zip' }}" \
+            "release/ComradeSnowfall-${{ steps.release.outputs.version }}-${{ matrix.asset }}.${{ matrix.platform == 'linux' && 'tar.gz' || 'zip' }}.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --clobber

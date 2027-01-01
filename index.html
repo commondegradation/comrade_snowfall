@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru" data-theme="ocean">
+<html lang="ru" data-theme="paper">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#111111">
+    <meta name="theme-color" content="#f5e9d6">
     <meta name="description" content="Comrade Snowfall — минималистичная среда разработки и творческая лаборатория.">
     <title>Comrade Snowfall</title>
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
@@ -55,6 +55,7 @@
             <button class="activity-button" data-panel="extensions" aria-label="Extensions" title="Extensions">
               <svg viewBox="0 0 24 24"><path d="M8.5 3.5h7v5h5v7h-5v5h-7v-5h-5v-7h5z"/></svg>
             </button>
+            <button class="activity-button" data-panel="assistant" aria-label="Local AI agent" title="Local AI agent">✦</button>
           </div>
           <button class="activity-button settings-button" data-panel="settings" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5-1.2-2.1 1.2-.9a6 6 0 0 1 0-1.8l-1.2-.9 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h2.5l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.2.9a6 6 0 0 1-.1 1.7Z" transform="translate(-1 -1) scale(.96)"/></svg>
@@ -99,6 +100,26 @@
               <li>3D · JSON</li>
               <li data-i18n="viewMath">Математика</li>
             </ul>
+          </section>
+          <section class="sidebar-panel ai-panel" id="assistant-panel" hidden>
+            <div class="sidebar-heading">
+              <span data-i18n="aiTitle">Локальный ИИ-агент</span>
+              <button id="ai-select-model" class="icon-button" type="button" data-i18n-title="aiChooseModel" aria-label="Choose GGUF model" title="Choose GGUF model">
+                <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 18v3h14v-3"/></svg>
+              </button>
+            </div>
+            <div class="ai-model-line">
+              <span class="ai-status-dot" aria-hidden="true"></span>
+              <span id="ai-model-status" data-i18n="aiNoModel">Модель не выбрана</span>
+            </div>
+            <div id="ai-messages" class="ai-messages" role="log" aria-live="polite"></div>
+            <form id="ai-chat-form" class="ai-chat-form">
+              <textarea id="ai-input" rows="3" maxlength="12000" data-i18n-placeholder="aiInputPlaceholder" placeholder="Опишите задачу…"></textarea>
+              <div class="ai-chat-actions">
+                <button id="ai-stop" class="sidebar-action" type="button" data-i18n="aiStop" hidden>Остановить</button>
+                <button id="ai-send" class="sidebar-action ai-send" type="submit" data-i18n="aiSend" disabled>Отправить</button>
+              </div>
+            </form>
           </section>
           <section class="sidebar-panel sidebar-content-panel" id="settings-panel" hidden>
             <div class="sidebar-heading"><span data-i18n="panelSettings">Настройки</span></div>

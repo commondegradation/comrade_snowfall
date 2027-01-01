@@ -32,5 +32,16 @@ contextBridge.exposeInMainWorld("snowfall", {
   saveDrawing: (name, contents) => ipcRenderer.invoke("drawing:save", name, contents),
   saveModel: (name, contents) => ipcRenderer.invoke("model:save", name, contents),
   readModel: (filePath) => ipcRenderer.invoke("model:read", filePath),
+  selectAiModel: () => ipcRenderer.invoke("ai:select-model"),
+  promptAi: (message, workspace) => ipcRenderer.invoke("ai:prompt", message, workspace),
+  stopAi: () => ipcRenderer.invoke("ai:stop"),
+  applyAiChange: (proposalId) => ipcRenderer.invoke("ai:apply-change", proposalId),
+  resolveAiWorkspaceChange: (proposalId) => ipcRenderer.invoke("ai:resolve-workspace-change", proposalId),
+  rejectAiChange: (proposalId) => ipcRenderer.invoke("ai:reject-change", proposalId),
+  onAiEvent: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("ai:event", listener);
+    return () => ipcRenderer.removeListener("ai:event", listener);
+  },
   controlWindow: (action) => ipcRenderer.invoke("window:control", action)
 });
